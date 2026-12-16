@@ -22,6 +22,7 @@ export const POMOC: Record<string, Pomoc> = {
       ['Skenovať občiansky preukaz', 'Odfoťte zadnú stranu preukazu. Ak už pestovateľ u vás bol, hneď ho vyberie. Ak nie, vyplní meno, dátum narodenia a číslo OP, vy doplníte adresu.'],
       ['Nový pestovateľ', 'Bez preukazu: kliknite na Nový pestovateľ a vyplňte údaje ručne.'],
       ['Kvas a kotol', 'Vyberte ovocie, zadajte litre kvasu a kotol, na ktorom sa páli.'],
+      ['Povedať hlasom', 'Kliknite na Povedať hlasom a povedzte napríklad: Ján Novák, slivky, dvesto litrov kvasu, kotol dva. Skontrolujte, čo aplikácia počula, a kliknite na Áno, vyplniť.'],
     ],
   },
   '/palenie/2': {
@@ -31,7 +32,7 @@ export const POMOC: Record<string, Pomoc> = {
       ['Ponorte liehomer', 'Zapíšte, koľko percent ukazuje. Stačí jedno desatinné miesto.'],
       ['Zmerajte teplotu', 'Prepočet na 20 °C urobí aplikácia sama.'],
     ],
-    tip: 'Čísla môžete písať aj na klávesnici počítača. Medzi poliami sa presuniete klávesom Tab.',
+    tip: 'Čísla môžete písať aj na klávesnici počítača alebo povedať: kliknite hore na Hovoriť a povedzte napríklad: počítadlo 1530, liehomer 52 celá 4, teplota 18 stupňov.',
   },
   '/palenie/3': {
     nadpis: 'Pálenie: doklad',
