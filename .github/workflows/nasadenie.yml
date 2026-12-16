@@ -64,17 +64,19 @@ jobs:
             echo "::error::Chýba secret SFTP_PASSWORD (Settings -> Secrets and variables -> Actions)."
             exit 1
           fi
-          sudo apt-get update -qq && sudo apt-get install -y -qq lftp > /dev/null
-          # Bez --delete: na serveri sa nič nemaže (marlo-data, config.php a staré súbory ostanú).
-          export LFTP_PASSWORD="$SFTP_PASSWORD"
-          lftp -e "
-            set sftp:auto-confirm no;
-            set sftp:connect-program 'ssh -a -x -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no';
-            set net:max-retries 3;
-            set net:timeout 30;
-            mirror --reverse --verbose --parallel=4 --exclude-glob api/config.php dist/ /;
-            bye
-          " --env-password -u "$SFTP_USER" -p "$SFTP_PORT" "sftp://$SFTP_HOST"
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass > /dev/null
+          # Bez mazania: na serveri sa nič nemaže (marlo-data, config.php a staré súbory ostanú).
+          # api/config.php sme z dist/ odstránili, takže sa neprepíše.
+          test ! -e dist/api/config.php
+          printf 'put -r . /\nbye\n' > /tmp/davka.txt
+          cd dist
+          export SSHPASS="$SFTP_PASSWORD"
+          sshpass -e sftp -b /tmp/davka.txt -P "$SFTP_PORT" \
+            -o BatchMode=no -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no \
+            "$SFTP_USER@$SFTP_HOST"
+          echo "Nahrávanie dokončené."
 
       - name: Kontrola webu
         run: |
