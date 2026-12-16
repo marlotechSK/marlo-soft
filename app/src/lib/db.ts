@@ -27,6 +27,7 @@ export interface Pestovatel extends Zaznam {
   kraj?: string;
   datumNarodenia?: string;
   cisloOP?: string;
+  rodneCislo?: string; // 123456/7890
   telefon?: string;
   email?: string;
   poznamka?: string;

@@ -35,7 +35,7 @@ import {
 } from '../lib/calc';
 import { skontrolujMeranie, type Upozornenie } from '../lib/checks';
 import { Dialog, Dovod, Topbar, useNastavenia } from '../ui/common';
-import { doplnUdajeZOP, FormularPestovatela, hladajPestovatelov, najdiPodlaOP, normAdresa, type VysledokOP } from './Pestovatelia';
+import { doplnUdajeZOP, FormularPestovatela, OznamZOP, hladajPestovatelov, najdiPodlaOP, normAdresa, type VysledokOP } from './Pestovatelia';
 import { SkenOP } from '../ui/SkenOP';
 import { zapisPalenieDoZakazky } from '../lib/zakazky';
 import type { UdajeOP } from '../lib/mrz';
@@ -393,12 +393,7 @@ function Krok1({ r, set, pest, uzVyrobene, titul }: { r: Rozpracovane; set: (z: 
             hore={
               zOP && (
                 <>
-                  <div className="oznam ok">
-                    <IdentificationCard size={30} weight="duotone" />
-                    <span>
-                      Údaje z preukazu sú vyplnené. Skontrolujte mäkčene a dĺžne v mene a <b>doplňte adresu</b> (na nových preukazoch nie je).
-                    </span>
-                  </div>
+                  <OznamZOP u={zOP.predvyplnene} />
                   {zOP.podobni.map((p) => (
                     <div className="oznam warn between" key={p.id}>
                       <span>
@@ -408,7 +403,7 @@ function Krok1({ r, set, pest, uzVyrobene, titul }: { r: Rozpracovane; set: (z: 
                         className="btn prim"
                         onClick={async () => {
                           const u = zOP.predvyplnene;
-                          const x = await doplnUdajeZOP(p, { cisloOP: u.cisloOP ?? '', datumNarodenia: u.datumNarodenia ?? '' } as UdajeOP);
+                          const x = await doplnUdajeZOP(p, { cisloOP: u.cisloOP ?? '', datumNarodenia: u.datumNarodenia ?? '', rodneCislo: u.rodneCislo });
                           set({ pestovatelId: x.id });
                           setZOP(null);
                           setNovy(false);

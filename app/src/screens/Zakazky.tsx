@@ -9,7 +9,7 @@ import { dalsieCisloZakazky, rozpalena, SPOSOBY, textStavu, uhradaZakazky, zapis
 import { datumKratko, Dialog, Dovod, Topbar, useNastavenia } from '../ui/common';
 import { SkenOP } from '../ui/SkenOP';
 import type { UdajeOP } from '../lib/mrz';
-import { doplnUdajeZOP, FormularPestovatela, hladajPestovatelov, najdiPodlaOP, normAdresa, type VysledokOP } from './Pestovatelia';
+import { doplnUdajeZOP, FormularPestovatela, OznamZOP, hladajPestovatelov, najdiPodlaOP, normAdresa, type VysledokOP } from './Pestovatelia';
 
 const sumaLitrov = (z: Zakazka) => z.kvasy.reduce((s, k) => s + k.litre, 0);
 const popisKvasov = (z: Zakazka) => z.kvasy.map((k) => `${k.ovocie.toLowerCase()} ${cislo(k.litre, 0)} l`).join(', ');
@@ -37,11 +37,7 @@ export function VyberPestovatela({ onVyber }: { onVyber: (p: Pestovatel) => void
         key={zOP?.predvyplnene.cisloOP ?? 'rucne'}
         predvyplnene={zOP?.predvyplnene}
         hore={
-          zOP && (
-            <div className="oznam ok">
-              <IdentificationCard size={30} weight="duotone" /> Údaje z preukazu sú vyplnené. Skontrolujte mäkčene v mene a doplňte adresu.
-            </div>
-          )
+          zOP && <OznamZOP u={zOP.predvyplnene} />
         }
         onUlozene={onVyber}
         onZrusit={() => {

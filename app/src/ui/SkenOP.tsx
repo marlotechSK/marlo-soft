@@ -1,7 +1,8 @@
-// Skenovanie zadnej strany občianskeho preukazu kamerou alebo z fotky.
+// Skenovanie zadnej strany občianskeho preukazu kamerou alebo z fotky: MRZ (meno, číslo OP, dátum narodenia)
+// a z textu nad ňou rodné číslo a adresa trvalého pobytu.
 import { useEffect, useRef, useState } from 'react';
 import { Camera, IdentificationCard, Image as Obrazok } from '@phosphor-icons/react';
-import { citajFotku, citajOP, pripravCitac, pripravObraz } from '../lib/ocr';
+import { citajFotku, citajOP, citajRodneCisloAAdresu, pripravCitac, pripravCitacTextu, pripravObraz } from '../lib/ocr';
 import type { UdajeOP } from '../lib/mrz';
 import { Dialog } from './common';
 
@@ -20,7 +21,9 @@ export function SkenOP({ onNacitane, onZrusit }: { onNacitane: (u: UdajeOP) => v
 
   // Čítačka sa načíta hneď (prvýkrát to trvá pár sekúnd, potom je v zariadení aj bez internetu).
   useEffect(() => {
-    pripravCitac().catch(() => setSprava('Čítačku sa nepodarilo načítať. Skúste to znova alebo vyplňte údaje ručne.'));
+    pripravCitac()
+      .then(() => pripravCitacTextu())
+      .catch(() => setSprava('Čítačku sa nepodarilo načítať. Skúste to znova alebo vyplňte údaje ručne.'));
   }, []);
 
   useEffect(() => {
@@ -51,7 +54,11 @@ export function SkenOP({ onNacitane, onZrusit }: { onNacitane: (u: UdajeOP) => v
               const { udaje } = await citajOP(obraz);
               if (udaje && !hotovo.current) {
                 hotovo.current = true;
-                spatne.current(udaje);
+                // Ten istý záber celého preukazu: rodné číslo a adresa.
+                const cely = pripravObraz(v, w, h, { x: rx, y: ry, w: rw, h: Math.min(rh, h - ry) }, 2000);
+                setStav('cita');
+                const navyse = await citajRodneCisloAAdresu(cely, udaje);
+                if (!zrusene) spatne.current({ ...udaje, ...navyse });
                 return;
               }
             } catch {
@@ -98,17 +105,17 @@ export function SkenOP({ onNacitane, onZrusit }: { onNacitane: (u: UdajeOP) => v
         <div className="sken">
           <video ref={video} playsInline muted />
           <div className="sken-ramik">
-            <span>Sem dajte zadnú stranu preukazu</span>
+            <span>Sem dajte zadnú stranu preukazu (s rodným číslom)</span>
           </div>
         </div>
       )}
       <p style={{ fontSize: '1.15rem' }}>
         {stav === 'pripravuje' && 'Zapína sa kamera…'}
-        {stav === 'kamera' && 'Podržte zadnú stranu preukazu v rámčeku. Riadky so znakmi <<< musia byť ostré. Údaje sa načítajú samé.'}
-        {stav === 'cita' && 'Čítam údaje z fotky…'}
+        {stav === 'kamera' && 'Podržte zadnú stranu preukazu v rámčeku. Riadky so znakmi <<< musia byť ostré. Načíta sa meno, číslo OP, rodné číslo aj adresa.'}
+        {stav === 'cita' && 'Čítam údaje vrátane rodného čísla a adresy…'}
         {stav === 'bez-kamery' && (
           <>
-            <IdentificationCard size={28} weight="duotone" style={{ verticalAlign: 'middle' }} /> Odfoťte <b>zadnú stranu</b> preukazu (tú s riadkami znakov &lt;&lt;&lt;) alebo vyberte fotku.
+            <IdentificationCard size={28} weight="duotone" style={{ verticalAlign: 'middle' }} /> Odfoťte <b>zadnú stranu</b> preukazu (tú s rodným číslom a riadkami znakov &lt;&lt;&lt;) alebo vyberte fotku. Načíta sa meno, číslo OP, rodné číslo aj adresa.
           </>
         )}
       </p>
