@@ -37,6 +37,7 @@ import { skontrolujMeranie, type Upozornenie } from '../lib/checks';
 import { Dialog, Dovod, Topbar, useNastavenia } from '../ui/common';
 import { doplnUdajeZOP, FormularPestovatela, OznamZOP, hladajPestovatelov, najdiPodlaOP, normAdresa, type VysledokOP } from './Pestovatelia';
 import { SkenOP } from '../ui/SkenOP';
+import { HlasTlacidlo } from '../ui/Hlas';
 import { zapisPalenieDoZakazky } from '../lib/zakazky';
 import type { UdajeOP } from '../lib/mrz';
 
@@ -83,6 +84,39 @@ function useRozpracovane(): [Rozpracovane, (z: Partial<Rozpracovane>) => void, (
   });
   useEffect(() => sessionStorage.setItem('palenie', JSON.stringify(r)), [r]);
   return [r, (z) => setR((x) => ({ ...x, ...z })), () => setR(PRAZDNE)];
+}
+
+const NAPOVEDY: Record<number, string> = {
+  1: '„Ján Novák, slivky, dvesto litrov kvasu, kotol dva.“ Môžete povedať aj meranie.',
+  2: '„Počítadlo tisíc päťsto tridsať, liehomer päťdesiatdva celá štyri, teplota osemnásť stupňov.“',
+  3: '„Zľava desať percent, drevo áno, odpad nie.“',
+};
+
+/** Mikrofón v hornej lište: vyplní pálenie z povedanej vety (po potvrdení). */
+function HlasPalenie({ krok, r, set, velke }: { krok: number; r: Rozpracovane; set: (z: Partial<Rozpracovane>) => void; velke?: boolean }) {
+  return (
+    <HlasTlacidlo
+      velke={velke}
+      napoveda={NAPOVEDY[krok]}
+      onPouzit={({ v, pestovatel }) => {
+        const s = (n?: number) => (n == null ? undefined : String(n).replace('.', ','));
+        const z: Partial<Rozpracovane> = {};
+        if (pestovatel && pestovatel.id !== r.pestovatelId && (krok === 1 || !r.pestovatelId))
+          Object.assign(z, { pestovatelId: pestovatel.id, terminId: undefined, zakazkaId: undefined, kvasId: undefined });
+        if (v.ovocie) z.ovocie = v.ovocie;
+        if (v.kvasL != null) z.kvasL = s(v.kvasL);
+        if (v.kotol != null) z.kotol = v.kotol;
+        if (v.inePaleniceLA != null) z.inePaleniceLA = s(v.inePaleniceLA);
+        if (v.pocitadloPo != null) z.pocitadloPo = s(v.pocitadloPo);
+        if (v.lieh != null) z.lieh = s(v.lieh);
+        if (v.teplota != null) z.teplota = s(v.teplota);
+        if (v.zlavaPct != null) z.zlavaPct = s(v.zlavaPct);
+        if (v.drevo != null) z.drevo = v.drevo;
+        if (v.odpad != null) z.odpad = v.odpad;
+        set(z);
+      }}
+    />
+  );
 }
 
 /** Prečo sa nedá pokračovať: zobrazí sa vedľa vypnutého tlačidla. */
@@ -228,7 +262,9 @@ export function Palenie() {
   const rz = v.rozpis;
   return (
     <div className="app">
-      <Topbar title={titul} />
+      <Topbar title={titul}>
+        <HlasPalenie krok={3} r={r} set={set} />
+      </Topbar>
       <main className="obsah">
         <Kroky krok={3} />
         {!v.sadzby && <div className="oznam err">Chýbajú sadzby spotrebnej dane platné k dnešnému dňu. Doplňte ich v Nastaveniach.</div>}
@@ -432,7 +468,9 @@ function Krok1({ r, set, pest, uzVyrobene, titul }: { r: Rozpracovane; set: (z: 
 
   return (
     <div className="app">
-      <Topbar title={titul} />
+      <Topbar title={titul}>
+        <HlasPalenie krok={1} r={r} set={set} />
+      </Topbar>
       <main className="obsah">
         <Kroky krok={1} />
         <div className="row">
@@ -449,9 +487,12 @@ function Krok1({ r, set, pest, uzVyrobene, titul }: { r: Rozpracovane; set: (z: 
                     <UserPlus size={30} weight="duotone" /> Nový pestovateľ
                   </button>
                 </div>
-                <button className="btn acc big" onClick={() => setSken(true)} style={{ alignSelf: 'flex-start' }}>
-                  <IdentificationCard size={34} weight="duotone" /> Skenovať občiansky preukaz
-                </button>
+                <div className="row" style={{ flexWrap: 'wrap' }}>
+                  <button className="btn acc big" onClick={() => setSken(true)}>
+                    <IdentificationCard size={34} weight="duotone" /> Skenovať občiansky preukaz
+                  </button>
+                  <HlasPalenie krok={1} r={r} set={set} velke />
+                </div>
                 {sken && <SkenOP onNacitane={poSkene} onZrusit={() => setSken(false)} />}
                 {(zoz.length > 0 || (!q && dnesTerminy.length > 0)) && (
                   <div className="card flush">
@@ -632,7 +673,9 @@ function Krok2({
 
   return (
     <div className="app">
-      <Topbar title={titul} />
+      <Topbar title={titul}>
+        <HlasPalenie krok={2} r={r} set={set} />
+      </Topbar>
       <main className="obsah">
         <Kroky krok={2} />
         {pocitadloPred == null ? (
