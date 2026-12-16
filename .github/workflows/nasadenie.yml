@@ -12,11 +12,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SFTP_HOST: 37.9.175.180
-  SFTP_PORT: "22"
-  SFTP_USER: palenica.marlotech.eu
-  # Odtlačok kľúča servera (SHA256). Ak by nesedel, nasadenie sa zastaví.
-  SFTP_HOSTKEY_SHA256: "SHA256:stbgvqT7ziMw1ocNGsDwYRXaQlF6F/qzMnHlp0N7QSo"
   WEB_URL: https://palenica.marlotech.eu/
 
 jobs:
@@ -44,40 +39,34 @@ jobs:
       - name: Nikdy neprepísať nastavenie servera
         run: rm -f dist/api/config.php
 
-      - name: Overenie kľúča servera
-        run: |
-          mkdir -p ~/.ssh
-          ssh-keyscan -p "$SFTP_PORT" -t ed25519 "$SFTP_HOST" > /tmp/hostkey 2>/dev/null
-          fp=$(ssh-keygen -lf /tmp/hostkey -E sha256 | awk '{print $2}')
-          echo "Kľúč servera: $fp"
-          if [ "$fp" != "$SFTP_HOSTKEY_SHA256" ]; then
-            echo "::error::Kľúč servera nesedí ($fp). Nasadenie zastavené."
-            exit 1
-          fi
-          cat /tmp/hostkey > ~/.ssh/known_hosts
-
-      - name: Nahranie cez SFTP
+      - name: Nahranie cez HTTPS
         env:
-          SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          URL_NASADENIA: https://palenica.marlotech.eu/api/nasadenie.php
         run: |
-          if [ -z "$SFTP_PASSWORD" ]; then
-            echo "::error::Chýba secret SFTP_PASSWORD (Settings -> Secrets and variables -> Actions)."
+          if [ -z "$DEPLOY_TOKEN" ]; then
+            echo "::error::Chýba secret DEPLOY_TOKEN (Settings -> Secrets and variables -> Actions)."
             exit 1
           fi
-          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass > /dev/null
-          # Bez mazania: na serveri sa nič nemaže (marlo-data, config.php a staré súbory ostanú).
-          # api/config.php sme z dist/ odstránili, takže sa neprepíše.
+          stav=$(curl -fsS --retry 3 -H "Authorization: Bearer $DEPLOY_TOKEN" "$URL_NASADENIA")
+          echo "Server: $stav"
+          # Veľkosť balíka podľa limitov servera (napr. "8M"), s rezervou.
+          limit=$(STAV="$stav" python3 -c '
+          import json, os
+          s = json.loads(os.environ["STAV"])
+          def b(v):
+              v = str(v).strip().upper(); m = {"K": 1 << 10, "M": 1 << 20, "G": 1 << 30}
+              return int(float(v[:-1]) * m[v[-1]]) if v and v[-1] in m else int(v or 0)
+          lim = [b(s[k]) for k in ("upload_max_filesize", "post_max_size") if b(s.get(k, 0)) > 0]
+          print(int(min(lim) * 0.8) if lim else 1500000)')
+          echo "Limit balíka: $limit B"
           test ! -e dist/api/config.php
-          printf 'put -r . /\nbye\n' > /tmp/davka.txt
-          cd dist
-          # Odstráni náhodné medzery a nové riadky pri vkladaní hesla z mobilu.
-          export SSHPASS="$(printf '%s' "$SFTP_PASSWORD" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-          echo "Dĺžka hesla: ${#SSHPASS} znakov"
-          sshpass -e sftp -b /tmp/davka.txt -P "$SFTP_PORT" \
-            -o BatchMode=no -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
-            -o PreferredAuthentications=password,keyboard-interactive -o PubkeyAuthentication=no \
-            "$SFTP_USER@$SFTP_HOST"
+          python3 -I ../.github/scripts/baliky.py dist /tmp/baliky "$limit"
+          for f in /tmp/baliky/*.zip; do
+            odp=$(curl -sS --retry 3 --max-time 300 -H "Authorization: Bearer $DEPLOY_TOKEN" -F "balik=@$f" "$URL_NASADENIA")
+            echo "$(basename "$f"): $odp"
+            echo "$odp" | grep -q '"ok":true' || { echo "::error::Nahrávanie zlyhalo pri $(basename "$f")"; exit 1; }
+          done
           echo "Nahrávanie dokončené."
 
       - name: Kontrola webu
