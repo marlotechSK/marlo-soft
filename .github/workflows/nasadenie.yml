@@ -70,7 +70,9 @@ jobs:
           test ! -e dist/api/config.php
           printf 'put -r . /\nbye\n' > /tmp/davka.txt
           cd dist
-          export SSHPASS="$SFTP_PASSWORD"
+          # Odstráni náhodné medzery a nové riadky pri vkladaní hesla z mobilu.
+          export SSHPASS="$(printf '%s' "$SFTP_PASSWORD" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          echo "Dĺžka hesla: ${#SSHPASS} znakov"
           sshpass -e sftp -b /tmp/davka.txt -P "$SFTP_PORT" \
             -o BatchMode=no -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
