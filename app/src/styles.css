@@ -320,3 +320,91 @@ table.tab { width: 100%; border-collapse: collapse; }
   color: var(--warn); font-weight: 600; font-size: 1.05rem; text-align: right; min-width: 0; }
 .dovod svg { flex-shrink: 0; }
 .stack > .dovod, .dialog .dovod:not(.between > .dovod) { flex: none; justify-content: flex-start; text-align: left; }
+
+/* ---------- mobil (do 760 px): nič nesmie pretiecť ---------- */
+@media (max-width: 760px) {
+  :root { font-size: 15px; }
+  html[data-pismo='2'] { font-size: 16.5px; }
+  html[data-pismo='3'] { font-size: 18px; }
+  body { overflow-x: hidden; }
+  h1 { font-size: 1.55rem; }
+  h2 { font-size: 1.3rem; }
+  h3 { font-size: 1.15rem; }
+
+  /* Horná lišta: ikonové tlačidlá, nadpis sa skráti */
+  .topbar { gap: 8px; padding: 10px 12px; }
+  .topbar .l, .topbar .r { gap: 6px; }
+  .topbar .l { flex: 1; }
+  .topbar .r { flex: none; }
+  .topbar .btn { min-height: 46px; min-width: 46px; padding: 0 10px; gap: 6px; }
+  .topbar .btn svg { width: 24px; height: 24px; }
+  .topbar .chip { padding: 6px 8px; }
+  .topbar .title { font-size: 1.1rem; }
+  .brand b { font-size: 1.15rem; }
+  .brand span { font-size: 0.8rem; display: block; overflow: hidden; text-overflow: ellipsis; }
+  .brand { min-width: 0; }
+
+  /* Tlačidlá: menšie, text sa môže zalomiť */
+  .btn { min-height: 52px; font-size: 1.05rem; padding: 0 16px; gap: 10px; white-space: normal; text-align: center; line-height: 1.2; max-width: 100%; }
+  .btn.big { min-height: 58px; font-size: 1.15rem; padding: 0 18px; }
+  .btn.small { min-height: 44px; font-size: 0.98rem; padding: 0 12px; }
+  .btn svg { flex: none; }
+  .spodok { gap: 10px; }
+  .spodok .btn { min-width: 0; padding: 0 12px; }
+  .chip { font-size: 0.95rem; padding: 6px 10px; white-space: normal; }
+  .between > * { min-width: 0; }
+
+  /* Pevné šírky bočných panelov na mobile zrušiť */
+  .row > *, .row > [style*='width'] { width: 100% !important; min-width: 0; }
+
+  /* Karty a riadky */
+  .card { padding: 16px; }
+  .card .riadok { padding: 12px 14px; gap: 12px; }
+  .riadok .cas { width: auto; font-size: 1.15rem; }
+  .meno { font-size: 1.15rem; overflow-wrap: anywhere; }
+  .volby { gap: 12px; }
+  .volba { min-height: 130px; padding: 14px; gap: 10px; }
+  .volba b { font-size: 1.15rem; }
+  .volba .cislo { top: 12px; right: 12px; width: 28px; height: 28px; }
+  .volba svg { width: 40px; height: 40px; }
+
+  /* Polia */
+  label.pole { font-size: 1.05rem; }
+  .vstup { min-height: 54px; padding: 0 14px; gap: 8px; }
+  .vstup input, .vstup select, .vstup textarea { font-size: 1.25rem; }
+  .vstup input.malo, .vstup select { font-size: 1.1rem; }
+  .vstup .jednotka { font-size: 1.05rem; }
+  .vysledok { padding: 14px 16px; flex-wrap: wrap; }
+  .vysledok b { font-size: 1.9rem; }
+  .klavesnica button { min-height: 58px; font-size: 1.5rem; }
+  .kroky { gap: 6px; }
+  .kroky .krok { padding: 8px 10px; font-size: 0.95rem; }
+  .udaj { padding: 12px 14px; }
+  .udaj .h { font-size: 1.5rem; overflow-wrap: anywhere; }
+  .udaj .h[style] { font-size: 1.7rem !important; }
+
+  /* Tabuľky sa posúvajú do strany vo vnútri karty, nie celá stránka */
+  *:has(> table.tab) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tab th, .tab td, .tab .btn, .tab .chip { white-space: nowrap; }
+  .tab .row { flex-direction: row; }
+  .tab .row > * { width: auto !important; }
+  .tab th, .tab td { padding: 10px 8px; font-size: 0.95rem; }
+
+  /* Graf mesiacov */
+  .graf { gap: 4px; height: 180px; }
+  .graf .hod { font-size: 0.7rem; }
+  .graf-popisy { gap: 4px; }
+  .graf-popisy span { font-size: 0.75rem; min-width: 0; overflow: hidden; }
+
+  /* Dialógy a panel pomoci */
+  .scrim { padding: 10px; }
+  .dialog { padding: 20px 18px; gap: 14px; border-radius: 14px; }
+  .panel { padding: 18px; }
+  .dni { gap: 6px; }
+  .den b { font-size: 1.15rem; }
+  .oznam { padding: 12px 14px; }
+  .dovod { font-size: 0.95rem; }
+  .doklad { padding: 6mm; font-size: 10pt; overflow-x: auto; }
+  .between:has(> .dovod) > .dovod { order: -1; flex: 1 1 100%; justify-content: flex-start; text-align: left; }
+  .between:has(> .dovod) > .btn { flex: 1; min-width: 0; }
+}
