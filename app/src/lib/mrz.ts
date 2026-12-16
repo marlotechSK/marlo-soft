@@ -1,3 +1,4 @@
+import type { AdresaZOP } from './adresaOP';
 // Čítanie strojovej zóny (MRZ) zo zadnej strany občianskeho preukazu (formát TD1: 3 riadky po 30 znakov).
 // Kontrolné číslice odhalia chyby čítania, takže údaje berieme len vtedy, keď všetky sedia.
 
@@ -9,6 +10,9 @@ export interface UdajeOP {
   platnostDo: string; // YYYY-MM-DD
   pohlavie: 'M' | 'F' | '';
   stat: string;
+  // Z textu zadnej strany (nie z MRZ), ak sa podarilo prečítať:
+  rodneCislo?: string;
+  adresa?: AdresaZOP;
 }
 
 const HODNOTA = (c: string) => (c === '<' ? 0 : c >= '0' && c <= '9' ? +c : c.charCodeAt(0) - 55);

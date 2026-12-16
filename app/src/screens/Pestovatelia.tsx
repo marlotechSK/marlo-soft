@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { House, MagnifyingGlass, MapPin, Plus, Signpost, UserPlus, Warning } from '@phosphor-icons/react';
+import { House, IdentificationCard, MagnifyingGlass, MapPin, Plus, Signpost, UserPlus, Warning } from '@phosphor-icons/react';
 import { Naseptavac, type Navrh } from '../ui/Naseptavac';
 import { db, uloz, uuid, teraz, type Domacnost, type Pestovatel } from '../lib/db';
 import { cislo, eur, LIMIT_ZNIZENA_SADZBA, vyrobneObdobie } from '../lib/calc';
 import { datumKratko, Dovod, Topbar } from '../ui/common';
 import type { UdajeOP } from '../lib/mrz';
 import { adresyObce, cislaNaUlici, formatPsc, najdiObec, pscPreCislo, type AdresyObce } from '../lib/adresy';
+import { najblizsiaUlica } from '../lib/adresaOP';
+import { chybaRC, cifryRC, datumZRC, formatRC } from '../lib/rodneCislo';
+import { SkenOP } from '../ui/SkenOP';
 
 export function normAdresa(ulica: string, cislo: string, obec: string) {
   const ulicaCislo = `${ulica.trim()} ${cislo.trim()}`.trim();
@@ -19,7 +22,7 @@ export function hladajPestovatelov(vsetci: Pestovatel[], q: string) {
   const t = bezDiakritiky(q.trim());
   if (!t) return vsetci;
   return vsetci.filter((p) =>
-    bezDiakritiky(`${p.priezvisko} ${p.meno} ${p.obec} ${p.cisloOP ?? ''} ${p.telefon ?? ''}`).includes(t),
+    bezDiakritiky(`${p.priezvisko} ${p.meno} ${p.obec} ${p.cisloOP ?? ''} ${p.telefon ?? ''} ${p.rodneCislo ?? ''} ${cifryRC(p.rodneCislo ?? '')}`).includes(t),
   );
 }
 
@@ -57,22 +60,64 @@ export function najdiPodlaOP(vsetci: Pestovatel[], u: UdajeOP): VysledokOP {
   const pr = normMeno(u.priezvisko),
     me = normMeno(u.meno.split(' ')[0] ?? '');
   const rovnakeMeno = vsetci.filter((p) => normMeno(p.priezvisko) === pr && (!me || normMeno(p.meno).startsWith(me) || me.startsWith(normMeno(p.meno))));
+  const rc = cifryRC(u.rodneCislo ?? '');
   const najdeny =
-    vsetci.find((p) => op && normOP(p.cisloOP) === op) ?? rovnakeMeno.find((p) => p.datumNarodenia && p.datumNarodenia === u.datumNarodenia);
+    vsetci.find((p) => op && normOP(p.cisloOP) === op) ??
+    vsetci.find((p) => rc && cifryRC(p.rodneCislo ?? '') === rc) ??
+    (pr ? rovnakeMeno.find((p) => p.datumNarodenia && p.datumNarodenia === u.datumNarodenia) : undefined);
   // Diakritiku mena skúsime vziať od iného pestovateľa s rovnakým menom (napr. Novakova -> Nováková).
   const priezvisko = vsetci.find((p) => normMeno(p.priezvisko) === pr)?.priezvisko ?? u.priezvisko;
   const meno = vsetci.find((p) => normMeno(p.meno) === normMeno(u.meno))?.meno ?? u.meno;
   return {
     najdeny,
-    podobni: najdeny ? [] : rovnakeMeno.filter((p) => !p.datumNarodenia),
-    predvyplnene: { priezvisko, meno, cisloOP: u.cisloOP, datumNarodenia: u.datumNarodenia },
+    podobni: najdeny || !pr ? [] : rovnakeMeno.filter((p) => !p.datumNarodenia),
+    predvyplnene: { ...udajeDoFormulara(u), priezvisko, meno },
   };
 }
 
-/** Existujúcemu pestovateľovi doplní číslo OP a dátum narodenia, ak sa zmenili alebo chýbali. */
-export async function doplnUdajeZOP(p: Pestovatel, u: UdajeOP) {
-  if (normOP(p.cisloOP) === normOP(u.cisloOP) && p.datumNarodenia === u.datumNarodenia) return p;
-  return uloz('pestovatelia', { ...p, cisloOP: u.cisloOP, datumNarodenia: u.datumNarodenia }, { akcia: 'úprava pestovateľa', popis: `${p.priezvisko} ${p.meno}: údaje z OP` });
+/** Údaje z OP v tvare pestovateľa (len tie, ktoré sa podarilo prečítať). */
+export function udajeDoFormulara(u: UdajeOP): Partial<Pestovatel> {
+  const out: Partial<Pestovatel> = {};
+  if (u.priezvisko) out.priezvisko = u.priezvisko;
+  if (u.meno) out.meno = u.meno;
+  if (u.cisloOP) out.cisloOP = u.cisloOP;
+  if (u.datumNarodenia) out.datumNarodenia = u.datumNarodenia;
+  if (u.rodneCislo) out.rodneCislo = u.rodneCislo;
+  const a = u.adresa;
+  if (a?.obec) Object.assign(out, { obec: a.obec, psc: a.psc, okres: a.okres, kraj: a.kraj, ulica: a.ulica, cisloDomu: a.cisloDomu });
+  return out;
+}
+
+/** Čo sa z preukazu prečítalo a čo treba skontrolovať, na zobrazenie nad formulárom. */
+export function OznamZOP({ u }: { u: Partial<Pestovatel> }) {
+  const chyba = [!u.rodneCislo && 'rodné číslo', !u.obec && 'adresu'].filter(Boolean);
+  return (
+    <div className="oznam ok">
+      <IdentificationCard size={30} weight="duotone" />
+      <span>
+        Údaje z preukazu sú vyplnené{u.rodneCislo ? ', aj rodné číslo' : ''}
+        {u.obec ? ' a adresa' : ''}. Skontrolujte ich a mäkčene v mene.
+        {chyba.length > 0 && (
+          <>
+            {' '}
+            <b>Doplňte {chyba.join(' a ')}</b>, nepodarilo sa ich prečítať.
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Existujúcemu pestovateľovi doplní číslo OP, dátum narodenia a rodné číslo, ak sa zmenili alebo chýbali. Adresu nemení. */
+export async function doplnUdajeZOP(p: Pestovatel, u: Pick<UdajeOP, 'cisloOP' | 'datumNarodenia' | 'rodneCislo'>) {
+  const novy = {
+    ...p,
+    cisloOP: u.cisloOP || p.cisloOP,
+    datumNarodenia: u.datumNarodenia || p.datumNarodenia,
+    rodneCislo: u.rodneCislo || p.rodneCislo,
+  };
+  if (normOP(p.cisloOP) === normOP(novy.cisloOP) && p.datumNarodenia === novy.datumNarodenia && cifryRC(p.rodneCislo ?? '') === cifryRC(novy.rodneCislo ?? '')) return p;
+  return uloz('pestovatelia', novy, { akcia: 'úprava pestovateľa', popis: `${p.priezvisko} ${p.meno}: údaje z OP` });
 }
 
 export function FormularPestovatela({
@@ -93,6 +138,10 @@ export function FormularPestovatela({
   );
   const [obce, setObce] = useState<Obec[]>([]);
   const [chyba, setChyba] = useState('');
+  const [sken, setSken] = useState(false);
+  const [zPreukazu, setZPreukazu] = useState<Partial<Pestovatel> | null>(null);
+  // Po skene: ulicu a PSČ spresníme podľa Registra adries, keď sa načíta (oprava preklepov a mäkčeňov z čítania).
+  const [spresnitAdresu, setSpresnitAdresu] = useState(!!predvyplnene?.obec && !povodny);
   useEffect(() => {
     import('../data/obce.json').then((m) => setObce(m.default as Obec[]));
   }, []);
@@ -131,6 +180,25 @@ export function FormularPestovatela({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.obec]);
   const ulice = useMemo(() => (adresy ? Object.keys(adresy).filter(Boolean) : []), [adresy]);
+  useEffect(() => {
+    if (!spresnitAdresu || !adresy) return;
+    setSpresnitAdresu(false);
+    setP((x) => {
+      const ulica = x.ulica && !adresy[x.ulica] ? (najblizsiaUlica(ulice, x.ulica) ?? x.ulica) : x.ulica;
+      const psc = x.cisloDomu ? pscPreCislo(adresy, adresy[ulica] ? ulica : '', x.cisloDomu) : null;
+      return { ...x, ulica, ...(psc ? { psc: formatPsc(psc) } : {}) };
+    });
+  }, [spresnitAdresu, adresy, ulice]);
+  const poSkene = (u: UdajeOP) => {
+    setSken(false);
+    const n = udajeDoFormulara(u);
+    // Meno s diakritikou, ktoré už je vyplnené, neprepíšeme verziou bez mäkčeňov z MRZ.
+    if (n.priezvisko && normMeno(n.priezvisko) === normMeno(p.priezvisko)) delete n.priezvisko;
+    if (n.meno && normMeno(n.meno) === normMeno(p.meno)) delete n.meno;
+    setP((x) => ({ ...x, ...n }));
+    setZPreukazu(n);
+    if (n.obec) setSpresnitAdresu(true);
+  };
   const bezUlic = !!adresy && ulice.length === 0;
   const navrhyUlic = useMemo((): Navrh[] => {
     if (!adresy || ulice.includes(p.ulica)) return [];
@@ -163,13 +231,14 @@ export function FormularPestovatela({
     else set('obec', nazov);
   };
   const chyba2 = [!p.meno.trim() && 'meno', !p.priezvisko.trim() && 'priezvisko', !p.obec.trim() && 'obec'].filter(Boolean) as string[];
-  const dovodUlozenia = chyba2.length ? 'Ešte treba vyplniť: ' + chyba2.join(', ') + '.' : '';
+  const chybaRodneho = chybaRC(p.rodneCislo, p.datumNarodenia);
+  const dovodUlozenia = chyba2.length ? 'Ešte treba vyplniť: ' + chyba2.join(', ') + '.' : chybaRodneho;
   const uloz = async () => {
     if (dovodUlozenia) {
       setChyba(dovodUlozenia);
       return;
     }
-    const r = await ulozPestovatela(p, !povodny);
+    const r = await ulozPestovatela({ ...p, rodneCislo: p.rodneCislo ? formatRC(p.rodneCislo) : undefined }, !povodny);
     onUlozene(r);
   };
   const pole = (k: keyof Pestovatel, label: string, o: { type?: string; cely?: boolean; placeholder?: string } = {}) => (
@@ -182,7 +251,14 @@ export function FormularPestovatela({
   );
   return (
     <div className="stack" style={{ gap: 18 }}>
-      {hore}
+      {sken && <SkenOP onNacitane={poSkene} onZrusit={() => setSken(false)} />}
+      {zPreukazu ? <OznamZOP u={zPreukazu} /> : hore}
+      <div className="row">
+        <button className="btn prim" onClick={() => setSken(true)}>
+          <IdentificationCard size={28} weight="duotone" /> Načítať z občianskeho preukazu
+        </button>
+        <span className="muted small grow">Odfoťte zadnú stranu preukazu: vyplní sa meno, dátum narodenia, číslo OP, rodné číslo aj adresa.</span>
+      </div>
       {chyba && <div className="oznam err">{chyba}</div>}
       <div className="formular">
         {pole('meno', 'Meno')}
@@ -190,6 +266,25 @@ export function FormularPestovatela({
         {pole('titul', 'Titul')}
         {pole('datumNarodenia', 'Dátum narodenia', { type: 'date' })}
         {pole('cisloOP', 'Číslo občianskeho preukazu')}
+        <label className="pole">
+          Rodné číslo
+          <div className="vstup">
+            <input
+              className="malo"
+              inputMode="numeric"
+              placeholder="napr. 655218/1234"
+              value={p.rodneCislo ?? ''}
+              onChange={(e) => set('rodneCislo', e.target.value)}
+              onBlur={() => {
+                if (!p.rodneCislo) return;
+                const rc = formatRC(p.rodneCislo);
+                const d = datumZRC(rc);
+                setP((x) => ({ ...x, rodneCislo: rc, ...(!x.datumNarodenia && d && !chybaRC(rc) ? { datumNarodenia: d.datum } : {}) }));
+              }}
+            />
+          </div>
+          {chybaRodneho && <span style={{ color: 'var(--err)', fontWeight: 500, fontSize: '1rem' }}>{chybaRodneho}</span>}
+        </label>
         {pole('telefon', 'Telefón', { type: 'tel', placeholder: '+421 9xx xxx xxx' })}
         <Naseptavac
           label="Obec"
@@ -360,6 +455,11 @@ export function DetailPestovatela() {
                     <span className="muted">Občiansky preukaz</span>
                     <br />
                     {p.cisloOP || '–'}
+                  </div>
+                  <div>
+                    <span className="muted">Rodné číslo</span>
+                    <br />
+                    {p.rodneCislo || '–'}
                   </div>
                   <div>
                     <span className="muted">Telefón</span>
