@@ -166,7 +166,7 @@ label.pole { display: flex; flex-direction: column; gap: 8px; font-weight: 600; 
 .prepinac input:checked::after { left: 29px; }
 
 /* ---------- kroky ---------- */
-.kroky { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.kroky { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .krok { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-radius: 10px; background: var(--chip); color: var(--muted); font-weight: 600; font-size: 1.2rem; }
 .krok.hotovy { background: var(--ok-bg); color: var(--ok); }
 .krok.aktualny { background: var(--prim); color: var(--on-prim); }
