@@ -418,3 +418,4 @@ table.tab { width: 100%; border-collapse: collapse; }
 @keyframes hlas-pulz { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
 @media (prefers-reduced-motion: reduce) { .mikrofon.pocuva svg { animation: none; } }
 .hlas-text { width: 100%; font: inherit; font-size: 1.2rem; font-weight: 500; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surf); color: inherit; resize: vertical; }
+.dialog.hlas > .btn.acc.big { position: sticky; bottom: -32px; box-shadow: 0 -10px 16px var(--surf); }
