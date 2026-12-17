@@ -10,6 +10,9 @@ on:
       - 'app/**'
       - '.github/workflows/windows.yml'
 
+permissions:
+  contents: write
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -46,3 +49,12 @@ jobs:
           path: |
             desktop/vystup/*.exe
           retention-days: 30
+
+      - name: Zverejnenie ako vydanie (priamy odkaz na stiahnutie)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="windows-${GITHUB_REF_NAME//\//-}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Marlo-Soft pre Windows ($GITHUB_REF_NAME)" --notes "Automaticky zostavené z $GITHUB_SHA."
+          gh release upload "$tag" desktop/vystup/*.exe --clobber
