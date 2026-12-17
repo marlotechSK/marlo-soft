@@ -1,0 +1,41 @@
+{
+  "name": "marlo-soft-desktop",
+  "productName": "Marlo-Soft",
+  "version": "1.0.0",
+  "description": "Marlo-Soft – evidencia pestovateľského pálenia (Windows)",
+  "author": "Marlotech",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "priprav": "node priprav.cjs",
+    "start": "electron .",
+    "exe": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^39.2.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "sk.marlotech.marlosoft",
+    "productName": "Marlo-Soft",
+    "copyright": "Marlotech",
+    "directories": { "output": "vystup" },
+    "files": ["main.cjs", "icon.png", "dist/**/*"],
+    "asar": true,
+    "win": {
+      "icon": "icon.png",
+      "target": ["nsis", "portable"],
+      "artifactName": "Marlo-Soft-${version}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Marlo-Soft",
+      "artifactName": "Marlo-Soft-Instalator-${version}.${ext}"
+    },
+    "portable": { "artifactName": "Marlo-Soft-Prenosny-${version}.${ext}" }
+  }
+}

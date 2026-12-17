@@ -1,0 +1,60 @@
+name: Windows aplikácia (.exe)
+
+# Zostaví Marlo-Soft pre Windows (inštalátor aj prenosnú verziu bez inštalácie).
+# Výsledok: Actions -> tento beh -> Artifacts -> Marlo-Soft-Windows.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop/**'
+      - 'app/**'
+      - '.github/workflows/windows.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            desktop/package-lock.json
+
+      - name: Zostavenie aplikácie
+        working-directory: app
+        shell: bash
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Zostavenie .exe
+        working-directory: desktop
+        shell: bash
+        run: |
+          npm ci --no-audit --no-fund
+          npm run priprav
+          npm run exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Marlo-Soft-Windows
+          path: |
+            desktop/vystup/*.exe
+          retention-days: 30
+
+      - name: Zverejnenie ako vydanie (priamy odkaz na stiahnutie)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="windows-${GITHUB_REF_NAME//\//-}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Marlo-Soft pre Windows ($GITHUB_REF_NAME)" --notes "Automaticky zostavené z $GITHUB_SHA."
+          gh release upload "$tag" desktop/vystup/*.exe --clobber
