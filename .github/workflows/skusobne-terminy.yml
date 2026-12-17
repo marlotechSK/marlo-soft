@@ -1,0 +1,28 @@
+name: Skúšobné termíny
+
+# Vloží (alebo zmaže) 50 skúšobných termínov pálenia pre účet Marek na palenica.marlotech.eu.
+# Spustenie: Actions -> Skúšobné termíny -> Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      akcia:
+        description: 'vlozit alebo zmazat'
+        required: true
+        default: vlozit
+        type: choice
+        options: [vlozit, zmazat]
+
+jobs:
+  terminy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Volanie servera
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          AKCIA: ${{ inputs.akcia }}
+        run: |
+          url=https://palenica.marlotech.eu/api/skusobne-terminy.php
+          [ "$AKCIA" = zmazat ] && url="$url?zmazat=1"
+          odp=$(curl -sS --retry 3 -X POST -H "Authorization: Bearer $DEPLOY_TOKEN" "$url")
+          echo "Server: $odp"
+          echo "$odp" | grep -q '"ok":true'
