@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, CheckCircle, IdentificationCard, MagnifyingGlass, Printer, UserPlus, Warning } from '@phosphor-icons/react';
+import { ArrowLeft, CheckCircle, IdentificationCard, MagnifyingGlass, Microphone, Printer, UserPlus, Warning } from '@phosphor-icons/react';
 import {
   casTeraz,
   dalsieCisloDokladu,
@@ -58,6 +58,7 @@ interface Rozpracovane {
   drevo: boolean;
   odpad: boolean;
   potvrdene: string[];
+  hlasMeno?: { meno: string; priezvisko: string }; // povedaný pestovateľ, ktorý nie je v zozname
 }
 
 const PRAZDNE: Rozpracovane = {
@@ -102,7 +103,8 @@ function HlasPalenie({ krok, r, set, velke }: { krok: number; r: Rozpracovane; s
         const s = (n?: number) => (n == null ? undefined : String(n).replace('.', ','));
         const z: Partial<Rozpracovane> = {};
         if (pestovatel && pestovatel.id !== r.pestovatelId && (krok === 1 || !r.pestovatelId))
-          Object.assign(z, { pestovatelId: pestovatel.id, terminId: undefined, zakazkaId: undefined, kvasId: undefined });
+          Object.assign(z, { pestovatelId: pestovatel.id, terminId: undefined, zakazkaId: undefined, kvasId: undefined, hlasMeno: undefined });
+        else if (!pestovatel && v.menoNove && (krok === 1 || !r.pestovatelId)) Object.assign(z, { pestovatelId: undefined, hlasMeno: v.menoNove });
         if (v.ovocie) z.ovocie = v.ovocie;
         if (v.kvasL != null) z.kvasL = s(v.kvasL);
         if (v.kotol != null) z.kotol = v.kotol;
@@ -384,6 +386,13 @@ function Krok1({ r, set, pest, uzVyrobene, titul }: { r: Rozpracovane; set: (z: 
   const nast = useNastavenia();
   const [q, setQ] = useState('');
   const [novy, setNovy] = useState(false);
+  // povedané meno, ktoré nie je v zozname: predvyplníme hľadanie
+  const hm = r.hlasMeno;
+  const [hmPredtym, setHmPredtym] = useState(hm);
+  if (hm !== hmPredtym) {
+    setHmPredtym(hm);
+    if (hm) setQ(hm.priezvisko.length > 4 ? hm.priezvisko.slice(0, hm.priezvisko.length - 2) : hm.priezvisko);
+  }
   const [sken, setSken] = useState(false);
   const [zOP, setZOP] = useState<VysledokOP | null>(null);
   const vsetci = useLiveQuery(() => db.pestovatelia.filter((p) => !p.del).toArray(), [], []);
@@ -393,7 +402,7 @@ function Krok1({ r, set, pest, uzVyrobene, titul }: { r: Rozpracovane; set: (z: 
     if (v.najdeny) {
       // Pestovateľ už je v systéme: rovno ideme na nové pálenie.
       const p = await doplnUdajeZOP(v.najdeny, u);
-      set({ pestovatelId: p.id });
+      set({ pestovatelId: p.id, hlasMeno: undefined });
     } else {
       setZOP(v);
       setNovy(true);
@@ -425,7 +434,7 @@ function Krok1({ r, set, pest, uzVyrobene, titul }: { r: Rozpracovane; set: (z: 
         <main className="obsah" style={{ maxWidth: 1000 }}>
           <FormularPestovatela
             key={zOP?.predvyplnene.cisloOP ?? 'rucne'}
-            predvyplnene={zOP?.predvyplnene}
+            predvyplnene={zOP?.predvyplnene ?? r.hlasMeno}
             hore={
               zOP && (
                 <>
@@ -440,7 +449,7 @@ function Krok1({ r, set, pest, uzVyrobene, titul }: { r: Rozpracovane; set: (z: 
                         onClick={async () => {
                           const u = zOP.predvyplnene;
                           const x = await doplnUdajeZOP(p, { cisloOP: u.cisloOP ?? '', datumNarodenia: u.datumNarodenia ?? '', rodneCislo: u.rodneCislo });
-                          set({ pestovatelId: x.id });
+                          set({ pestovatelId: x.id, hlasMeno: undefined });
                           setZOP(null);
                           setNovy(false);
                         }}
@@ -453,7 +462,7 @@ function Krok1({ r, set, pest, uzVyrobene, titul }: { r: Rozpracovane; set: (z: 
               )
             }
             onUlozene={(p) => {
-              set({ pestovatelId: p.id });
+              set({ pestovatelId: p.id, hlasMeno: undefined });
               setZOP(null);
               setNovy(false);
             }}
@@ -478,6 +487,22 @@ function Krok1({ r, set, pest, uzVyrobene, titul }: { r: Rozpracovane; set: (z: 
             {!pest ? (
               <>
                 <h2>Kto páli?</h2>
+                {(r.hlasMeno || r.ovocie || r.kvasL) && (
+                  <div className="oznam warn between" style={{ flexWrap: 'wrap' }}>
+                    <span>
+                      <Microphone size={26} weight="duotone" style={{ verticalAlign: 'middle' }} />{' '}
+                      {r.hlasMeno
+                        ? `Pestovateľa ${r.hlasMeno.meno} ${r.hlasMeno.priezvisko} nemám v zozname. Vyberte ho nižšie alebo ho pridajte ako nového.`
+                        : 'Údaje z hlasu sú pripravené. Ešte vyberte, kto páli.'}
+                      {(r.ovocie || r.kvasL) && ` (${[r.ovocie, r.kvasL && r.kvasL + ' l kvasu', nazovKotla(nast, r.kotol)].filter(Boolean).join(', ')})`}
+                    </span>
+                    {r.hlasMeno && (
+                      <button className="btn prim" onClick={() => setNovy(true)}>
+                        <UserPlus size={26} weight="duotone" /> Pridať ako nového
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div className="row">
                   <div className="vstup grow aktivny">
                     <MagnifyingGlass size={30} weight="duotone" />
@@ -508,7 +533,7 @@ function Krok1({ r, set, pest, uzVyrobene, titul }: { r: Rozpracovane; set: (z: 
                         <button
                           className="btn prim"
                           onClick={() => {
-                            if (p) set({ pestovatelId: p.id, ...(t ? { terminId: t.id, ovocie: t.ovocie ?? '', kvasL: t.kvasL ? String(t.kvasL) : '', kotol: t.kotol } : {}) });
+                            if (p) set({ pestovatelId: p.id, hlasMeno: undefined, ...(t ? { terminId: t.id, ovocie: t.ovocie ?? '', kvasL: t.kvasL ? String(t.kvasL) : '', kotol: t.kotol } : {}) });
                             else setNovy(true);
                           }}
                         >

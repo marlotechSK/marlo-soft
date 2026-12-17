@@ -63,6 +63,14 @@ describe('rozbor vety', () => {
   it('kotol podľa názvu', () => {
     expect(rozober('veľký kotol, zmes 150 l', K)).toMatchObject({ kotol: 2, ovocie: 'Zmes', kvasL: 150 });
   });
+  it('nový pestovateľ, ktorý nie je v zozname', () => {
+    const v = rozober('Ján Kollár slivky 200 litrov kvasu kotol 2', K);
+    expect(v.pestovatelia).toBeUndefined();
+    expect(v.menoNove).toEqual({ meno: 'Ján', priezvisko: 'Kollár' });
+    expect(v).toMatchObject({ ovocie: 'Slivky', kvasL: 200, kotol: 2 });
+    expect(rozober('Slivky 200 litrov', K).menoNove).toBeUndefined();
+    expect(rozober('Pán Kollár, hrušky', K).menoNove).toEqual({ meno: '', priezvisko: 'Kollár' });
+  });
   it('nič nerozumel', () => {
     expect(rozober('dobrý deň', K)).toEqual({});
   });

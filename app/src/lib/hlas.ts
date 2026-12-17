@@ -23,6 +23,7 @@ export interface KontextHlasu {
 
 export interface VysledokHlasu {
   pestovatelia?: KandidatPestovatel[]; // 1 = jasná zhoda, viac = treba vybrať
+  menoNove?: { meno: string; priezvisko: string }; // povedané meno, ktoré nie je v zozname
   ovocie?: string;
   kvasL?: number;
   kotol?: number;
@@ -276,9 +277,36 @@ export function rozober(text: string, k: KontextHlasu): VysledokHlasu {
     const naj = kandidati[0].skore;
     const top = kandidati.filter((x) => x.skore === naj);
     v.pestovatelia = (top.length === 1 ? top : kandidati).slice(0, 6).map((x) => x.p);
+  } else {
+    const m = povedaneMeno(text, k);
+    if (m) v.menoNove = m;
   }
 
   return v;
+}
+
+const OSLOVENIA = /^(pan|pani|pestovatel|pestovatelka|pre|od|to|je|tu|sa|pali|bude|palit|palime)$/;
+
+/** Meno z vety (slová s veľkým písmenom), keď sa nenašlo v zozname: "Ján Kollár páli slivky". */
+export function povedaneMeno(text: string, k: KontextHlasu): { meno: string; priezvisko: string } | undefined {
+  const slova = text.split(/[\s,.;:!?]+/).filter(Boolean);
+  const ovocie = k.ovocie.map(kmen).filter((x) => x.length >= 3);
+  const vhodne = (w: string) => {
+    const b = bezDiakritiky(w);
+    if (!/^\p{Lu}\p{Ll}+(-\p{Lu}\p{Ll}+)?$/u.test(w)) return false;
+    if (KLUCOVE.test(b) || OSLOVENIA.test(b) || slovoNaCasti(b) || RADOVE.some(([re]) => re.test(b))) return false;
+    if (ovocie.some((o) => b.startsWith(o))) return false;
+    if (/^(litr|liter|percent|stupn|celzia|zlav|kvas|ano|nie|bez|aj|na|v|a)/.test(b)) return false;
+    return true;
+  };
+  for (let i = 0; i < slova.length; i++) {
+    if (!vhodne(slova[i])) continue;
+    const run = [slova[i]];
+    while (run.length < 3 && i + run.length < slova.length && vhodne(slova[i + run.length])) run.push(slova[i + run.length]);
+    if (run.length === 1) return { meno: '', priezvisko: run[0] };
+    return { meno: run.slice(0, -1).join(' '), priezvisko: run[run.length - 1] };
+  }
+  return undefined;
 }
 
 const KLUCOVE = /^(pocitad|teplot|liehomer|lieh|kvas|kot(ol|li|la)|zlav|drev|odpad|inde)/;

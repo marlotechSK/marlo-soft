@@ -95,7 +95,8 @@ function HlasOkno({ onZavriet, onPouzit, napoveda }: { onZavriet: () => void; on
   }, []);
 
   const kotly = useMemo(() => zoznamKotlov(nast).filter((k) => nast.kotly.includes(k.cislo)), [nast]);
-  const v = useMemo(() => (text.trim() ? rozober(text, { ovocie: nast.ovocie, kotly, pestovatelia: zoznam }) : {}), [text, nast.ovocie, zoznam, kotly]);
+  const cely = (text + ' ' + priebezne).trim();
+  const v = useMemo<VysledokHlasu>(() => (cely ? rozober(cely, { ovocie: nast.ovocie, kotly, pestovatelia: zoznam }) : {}), [cely, nast.ovocie, zoznam, kotly]);
   const kotolNeznamy = v.kotol != null && !kotly.some((k) => k.cislo === v.kotol);
   const pest = v.pestovatelia?.length === 1 ? v.pestovatelia[0] : v.pestovatelia?.find((p) => p.id === vybrany);
 
@@ -180,7 +181,8 @@ function HlasOkno({ onZavriet, onPouzit, napoveda }: { onZavriet: () => void; on
   if (v.odpad != null) riadky.push(['Odpad', v.odpad ? 'áno' : 'nie']);
 
   const viac = (v.pestovatelia?.length ?? 0) > 1 && !pest;
-  const mozePouzit = riadky.length > 0 && !pocuva;
+  if (!pest && v.menoNove) riadky.unshift(['Pestovateľ (nový)', `${v.menoNove.meno} ${v.menoNove.priezvisko}`.trim()]);
+  const mozePouzit = riadky.length > 0;
 
   return (
     <div className="scrim">
@@ -244,11 +246,22 @@ function HlasOkno({ onZavriet, onPouzit, napoveda }: { onZavriet: () => void; on
             ))}
           </div>
         )}
+        {!pest && v.menoNove && (
+          <div className="oznam warn">Tohto pestovateľa nemám v zozname. Po vyplnení ho pridáte ako nového, alebo ho vyhľadáte.</div>
+        )}
+        {viac && <div className="oznam warn">Kliknite vyššie, ktorý pestovateľ to je.</div>}
         {pest?.zakazany && <div className="oznam err">Tento pestovateľ nesmie páliť: {pest.zakazany}</div>}
         {kotolNeznamy && <div className="oznam warn">Kotol {v.kotol} nie je v prevádzke, kotol vyberte ručne.</div>}
         {text && !pocuva && jePrazdny(v) && <div className="oznam warn">Nerozumel som, čo mám vyplniť. Skúste to povedať inak, napríklad: {napoveda}</div>}
 
-        <button className="btn acc big wide" disabled={!mozePouzit} onClick={() => onPouzit({ v: kotolNeznamy ? { ...v, kotol: undefined } : v, pestovatel: pest })}>
+        <button className="btn acc big wide" disabled={!mozePouzit} onClick={() => {
+            // ak ešte počúva, prestaneme a použijeme, čo už počul
+            if (pocuva) {
+              if (ticho.current) clearTimeout(ticho.current);
+              sr.current?.abort();
+            }
+            onPouzit({ v: kotolNeznamy ? { ...v, kotol: undefined } : v, pestovatel: pest });
+          }}>
           <CheckCircle size={30} weight="duotone" /> Áno, vyplniť
         </button>
         <p className="muted small">Skontrolujte údaje. Vyplnia sa až po kliknutí na Áno, vyplniť. Hlas rozpoznáva prehliadač, preto treba internet.</p>
