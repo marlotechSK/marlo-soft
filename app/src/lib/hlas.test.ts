@@ -71,6 +71,15 @@ describe('rozbor vety', () => {
     expect(rozober('Slivky 200 litrov', K).menoNove).toBeUndefined();
     expect(rozober('Pán Kollár, hrušky', K).menoNove).toEqual({ meno: '', priezvisko: 'Kollár' });
   });
+  it('podobné priezvisko s iným menom nevyberie', () => {
+    const K2 = { ...K, pestovatelia: [...K.pestovatelia, { id: 'd', meno: 'Diana', priezvisko: 'Mikulcova', obec: 'Maňa' }] };
+    const v = rozober('Lukáš Mikulec  správ nového pestovateľa  na mikulcová  ale Lukáš Mikulec', K2);
+    expect(v.pestovatelia).toBeUndefined();
+    expect(v.menoNove).toEqual({ meno: 'Lukáš', priezvisko: 'Mikulec' });
+    expect(rozober('Lukáš Mikulec slivky', K2).pestovatelia).toBeUndefined();
+    expect(rozober('Mikulcová slivky', K2).pestovatelia?.map((p) => p.id)).toEqual(['d']);
+    expect(rozober('nový pestovateľ Ján Novák', K).menoNove).toEqual({ meno: 'Ján', priezvisko: 'Novák' });
+  });
   it('nič nerozumel', () => {
     expect(rozober('dobrý deň', K)).toEqual({});
   });
