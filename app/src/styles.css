@@ -419,3 +419,11 @@ table.tab { width: 100%; border-collapse: collapse; }
 @media (prefers-reduced-motion: reduce) { .mikrofon.pocuva svg { animation: none; } }
 .hlas-text { width: 100%; font: inherit; font-size: 1.2rem; font-weight: 500; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surf); color: inherit; resize: vertical; }
 .dialog.hlas > .btn.acc.big { position: sticky; bottom: -32px; box-shadow: 0 -10px 16px var(--surf); }
+
+/* overenie pestovateľa pri začatí termínu */
+.tab.overenie th { width: 40%; color: var(--muted); font-weight: 500; font-size: 1rem; }
+.tab.overenie tr.chyba td, .tab.overenie tr.chyba th { background: var(--err-bg); }
+.tab.overenie tr:last-child th { border-bottom: 0; }
+.stavUdaju { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
+.stavUdaju.ok { color: var(--ok); }
+.stavUdaju.err { color: var(--err); font-weight: 600; }

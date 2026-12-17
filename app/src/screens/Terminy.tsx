@@ -1,13 +1,13 @@
 // Termíny (bod 3 a 4). Online rezervácia z webu a SMS brána sa zapnú na serveri v ďalšej verzii;
 // tu sú už termíny, štítky zdroja a stav SMS.
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChatText, CheckCircle, Clock, Fire, Globe, Phone, Plus, Trash } from '@phosphor-icons/react';
 import { db, dnes, nazovKotla, teraz, uloz, uuid, type Termin } from '../lib/db';
 import { citajCislo } from '../lib/calc';
 import { Dialog, DNI, Dovod, isoDatum, Topbar, useNastavenia } from '../ui/common';
 import { hladajPestovatelov } from './Pestovatelia';
+import { OverenieTerminu } from '../ui/OverenieTerminu';
 
 function SmsStav({ t }: { t: Termin }) {
   if (t.stav === 'hotovo') {
@@ -20,11 +20,11 @@ function SmsStav({ t }: { t: Termin }) {
 }
 
 export function Terminy() {
-  const nav = useNavigate();
   const nast = useNastavenia();
   const [den, setDen] = useState(dnes());
   const [novy, setNovy] = useState<Partial<Termin> | null>(null);
   const [q, setQ] = useState('');
+  const [overit, setOverit] = useState<Termin | null>(null);
   const dni = useMemo(() => {
     const out: string[] = [];
     const d = new Date();
@@ -103,7 +103,7 @@ export function Terminy() {
                 </div>
                 {t.stav === 'caka' && (
                   <>
-                    <button className="btn prim" onClick={() => nav('/palenie/1?termin=' + t.id)}>
+                    <button className="btn prim" onClick={() => setOverit(t)}>
                       <Fire size={26} weight="duotone" /> Začať
                     </button>
                     <button className="btn small" onClick={() => setNovy(t)}>
@@ -132,6 +132,7 @@ export function Terminy() {
           </div>
         </div>
       </main>
+      {overit && <OverenieTerminu termin={overit} onZavriet={() => setOverit(null)} />}
       {novy && (
         <Dialog nadpis={novy.id ? 'Upraviť termín' : 'Nový termín'} varovanie={false}>
           <label className="pole">

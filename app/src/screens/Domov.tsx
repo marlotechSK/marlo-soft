@@ -1,12 +1,15 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Calculator, CalendarDots, CashRegister, ChartBar, ClipboardText, ClockCounterClockwise, CloudArrowUp, FileText, Fire, MagnifyingGlass, Package, Printer, Users } from '@phosphor-icons/react';
-import { db, dnes, getMeta } from '../lib/db';
+import { useState } from 'react';
+import { db, dnes, getMeta, type Termin } from '../lib/db';
+import { OverenieTerminu } from '../ui/OverenieTerminu';
 import { datumSlovom, Topbar, useKlavesy } from '../ui/common';
 import { useSync } from '../ui/common';
 
 export function Domov() {
   const nav = useNavigate();
+  const [overit, setOverit] = useState<Termin | null>(null);
   const s = useSync();
   const cakaZakaziek = useLiveQuery(async () => (await db.zakazky.where('stav').anyOf('caka', 'hotova').toArray()).filter((z) => !z.del), [], []);
   const terminy = useLiveQuery(async () => (await db.terminy.where('datum').equals(dnes()).toArray()).filter((t) => !t.del && t.stav !== 'zrusene').sort((a, b) => a.cas.localeCompare(b.cas)), [], []);
@@ -80,7 +83,7 @@ export function Domov() {
               {t.stav === 'hotovo' ? (
                 <span className="chip ok">Hotovo</span>
               ) : i === terminy.findIndex((x) => x.stav === 'caka') ? (
-                <button className="btn prim" onClick={() => nav('/palenie/1?termin=' + t.id)}>
+                <button className="btn prim" onClick={() => setOverit(t)}>
                   <Fire size={28} weight="duotone" /> Začať pálenie
                 </button>
               ) : (
@@ -143,6 +146,7 @@ export function Domov() {
           </Link>
         </div>
       </main>
+      {overit && <OverenieTerminu termin={overit} onZavriet={() => setOverit(null)} />}
     </>
   );
 }
