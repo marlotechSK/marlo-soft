@@ -94,3 +94,38 @@ export async function exportDoExcelu(nazov = `marlo-soft-export-${dnes()}.xlsx`)
   ]).toBlob();
   stiahni(blob, nazov);
 }
+
+/** Mesačné hlásenie pre colný úrad do Excelu: súhrn a zoznam platných pálení. */
+export async function exportHlasenia(mesiac: string, nazovMesiaca: string, firma: { nazov: string; adresa: string; ico: string; cisloPovolenia: string }) {
+  const pal = (await db.palenia.where('datum').startsWith(mesiac).toArray())
+    .filter((p) => !p.del && p.stav !== 'stornovane')
+    .sort((a, b) => (a.datum + a.cislo).localeCompare(b.datum + b.cislo)) as Palenie[];
+  const hl = (t: string) => ({ value: t, fontWeight: 'bold' as const });
+  const sum = (f: (p: Palenie) => number) => Math.round(pal.reduce((a, p) => a + f(p), 0) * 100) / 100;
+  const suhrn = [
+    [hl('Mesačný súhrn pestovateľského pálenia'), ''],
+    ['Obdobie', nazovMesiaca],
+    ['Pálenica', firma.nazov],
+    ['Adresa', firma.adresa],
+    ['IČO', firma.ico],
+    ['Číslo povolenia', firma.cisloPovolenia],
+    ['', ''],
+    [hl('Počet pálení'), pal.length],
+    [hl('Destilát spolu (l)'), sum((p) => p.litre)],
+    [hl('Čistý alkohol spolu (l a.)'), sum((p) => p.la)],
+    [hl('Znížená sadzba (l a.)'), sum((p) => p.znizena)],
+    [hl('Plná sadzba (l a.)'), sum((p) => p.plna)],
+    [hl('Daň znížená (€)'), sum((p) => p.rozpis.danZnizena)],
+    [hl('Daň plná (€)'), sum((p) => p.rozpis.danPlna)],
+    [hl('Spotrebná daň spolu (€)'), sum((p) => p.rozpis.danSpolu)],
+  ];
+  const rows = [
+    ['Doklad', 'Dátum', 'Kotol', 'Pestovateľ', 'Ovocie', 'Kvas (l)', 'Destilát (l)', '% pri 20 °C', 'l a.', 'Znížená l a.', 'Plná l a.', 'Daň €'].map(hl),
+    ...pal.map((p) => [p.cislo, p.datum, p.kotol, p.menoPestovatela, p.ovocie, p.kvasL, p.litre, p.lieh20, p.la, p.znizena, p.plna, p.rozpis.danSpolu]),
+  ];
+  const blob = await writeXlsxFile([
+    { sheet: 'Súhrn', data: suhrn, columns: [{ width: 32 }, { width: 40 }] },
+    { sheet: 'Pálenia', data: rows },
+  ]).toBlob();
+  stiahni(blob, `hlasenie-${mesiac}.xlsx`);
+}

@@ -61,6 +61,15 @@ async function api(akcia: string, body?: unknown, token?: string) {
   return data;
 }
 
+/** Verejný odkaz na online rezerváciu tejto pálenice (iba pri práci so serverom). */
+export async function odkazRezervacie(): Promise<string | null> {
+  const kod = await getMeta<string | null>('palenicaKod', null);
+  if (!kod) return null;
+  let api = (await serverUrl()).replace(/\/?$/, '/');
+  if (!/^https?:/.test(api)) api = 'https://palenica.marlotech.eu/api/'; // aplikácia pre Windows
+  return new URL('../rezervacia/?p=' + kod, api).href;
+}
+
 export async function stavServera(url?: string): Promise<{ ok: boolean; nastavene: boolean }> {
   const u = (url ?? (await serverUrl())).replace(/\/?$/, '/') + '?a=stav';
   const r = await fetch(u);
@@ -70,8 +79,9 @@ export async function stavServera(url?: string): Promise<{ ok: boolean; nastaven
 export async function prihlas(pouzivatel: string, heslo: string, server?: string) {
   if (server) await setMeta('server', server);
   const zariadenie = await idZariadenia();
-  const d = (await api('login', { pouzivatel, heslo, zariadenie })) as { token: string; meno: string; rola: string; firma: string };
+  const d = (await api('login', { pouzivatel, heslo, zariadenie })) as { token: string; meno: string; rola: string; firma: string; kod?: string };
   await setMeta('token', d.token);
+  if (d.kod) await setMeta('palenicaKod', d.kod);
   await setMeta('pouzivatel', d.meno);
   await setMeta('rola', d.rola);
   await setMeta('rezim', 'server');
@@ -136,6 +146,7 @@ export async function synchronizuj(): Promise<void> {
         zmeny: { tbl: string; id: string; data: Zaznam }[];
         dalsie: boolean;
         rola: string;
+        kod?: string;
       };
       const odoslane = fronta.map((f) => f.seq!);
       await db.transaction('rw', [db.outbox, db.meta, ...SYNC_TABULKY.map((t) => db.table(t))], async () => {
@@ -150,6 +161,7 @@ export async function synchronizuj(): Promise<void> {
         }
         await db.meta.put({ k: 'kurzor', v: d.kurzor });
         await db.meta.put({ k: 'rola', v: d.rola });
+        if (d.kod) await db.meta.put({ k: 'palenicaKod', v: d.kod });
       });
       dalsie = d.dalsie || ((await db.outbox.count()) > 0 && fronta.length === 300);
       nastav({ rola: d.rola });

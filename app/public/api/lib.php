@@ -96,6 +96,23 @@ function overToken(): array {
     return $r;
 }
 
+/** Verejný kód pálenice pre odkaz na online rezerváciu (nedá sa ľahko uhádnuť z poradového čísla). */
+function kodPalenice(int $id): string {
+    $st = pdo()->prepare('SELECT id, vytvorene FROM palenice WHERE id = ?');
+    $st->execute([$id]);
+    $r = $st->fetch();
+    if (!$r) return '';
+    return substr(hash('sha256', 'marlo|' . $r['id'] . '|' . $r['vytvorene']), 0, 10);
+}
+
+function paleniciaPodlaKodu(string $kod): ?int {
+    if (!preg_match('/^[a-f0-9]{10}$/', $kod)) return null;
+    foreach (pdo()->query('SELECT id FROM palenice') as $r) {
+        if (hash_equals(kodPalenice((int)$r['id']), $kod)) return (int)$r['id'];
+    }
+    return null;
+}
+
 function pocetPouzivatelov(): int {
     return (int)pdo()->query('SELECT COUNT(*) FROM pouzivatelia')->fetchColumn();
 }

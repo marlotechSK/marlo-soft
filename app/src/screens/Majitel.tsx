@@ -18,7 +18,7 @@ import {
 } from '@phosphor-icons/react';
 import { db, dnes, nazovKotla, teraz, uloz, type Hlasenie, type Palenie } from '../lib/db';
 import { cislo, eur, vyrobneObdobie } from '../lib/calc';
-import { exportDoExcelu, obnovZoZalohy, stiahniZalohu, zalohujLokalne } from '../lib/backup';
+import { exportDoExcelu, exportHlasenia, obnovZoZalohy, stiahniZalohu, zalohujLokalne } from '../lib/backup';
 import { datumKratko, Dialog, Dovod, MESIACE, Topbar, useNastavenia, useSync } from '../ui/common';
 
 const platne = (p: Palenie) => !p.del && p.stav !== 'stornovane';
@@ -94,6 +94,9 @@ export function ColnyUrad() {
               <button className="btn acc big wide" onClick={pripravit} disabled={!ok.length}>
                 <FileText size={30} weight="duotone" /> Pripraviť hlásenie
               </button>
+              <button className="btn wide" onClick={() => exportHlasenia(mesiac, nazovMesiaca, nast.firma)} disabled={!ok.length}>
+                <FileXls size={26} weight="duotone" /> Stiahnuť do Excelu
+              </button>
               {uzavrete ? (
                 <span className="chip ok"><Lock size={22} weight="duotone" /> Mesiac uzavretý {hlasenie?.datumUzavretia && datumKratko(hlasenie.datumUzavretia)}</span>
               ) : (
@@ -101,7 +104,7 @@ export function ColnyUrad() {
                   <Lock size={26} weight="duotone" /> Uzavrieť mesiac
                 </button>
               )}
-              <p className="muted small">Pripraví súhrn a zoznam pálení na tlač alebo do PDF. Elektronický formát pre colný úrad doplníme po overení na úrade.</p>
+              <p className="muted small">Pripraví súhrn a zoznam pálení na tlač, do PDF alebo do Excelu. Hlásenie potom podáte na portáli finančnej správy.</p>
             </div>
             {predosle.length > 0 && (
               <div className="card flush">

@@ -55,6 +55,8 @@ export const POMOC: Record<string, Pomoc> = {
       ['Vyberte deň', 'Hore kliknite na deň, ktorý chcete vidieť.'],
       ['Nový termín', 'Tlačidlom Nový termín zapíšete objednávku, ktorá prišla telefonicky.'],
       ['Začať pálenie', 'Pri termíne kliknite na Začať pálenie a údaje sa vyplnia samé.'],
+      ['SMS', 'Tlačidlo SMS otvorí v mobile správu s pripraveným textom. Stačí ju odoslať.'],
+      ['Online rezervácia', 'Zapnite ju vpravo a dajte pestovateľom odkaz alebo vytlačte plagát s QR kódom. Termíny z webu majú štítok Z webu.'],
     ],
   },
   '/colny-urad': {

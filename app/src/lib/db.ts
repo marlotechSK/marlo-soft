@@ -123,6 +123,8 @@ export interface Termin extends Zaznam {
   telefon?: string;
   ovocie?: string;
   kvasL?: number;
+  obec?: string;
+  poznamka?: string;
   zdroj: 'telefon' | 'web';
   stav: 'caka' | 'hotovo' | 'zrusene';
   palenieId?: string;
@@ -247,6 +249,15 @@ export async function prihlaseny(): Promise<string> {
   return getMeta<string>('pouzivatel', 'obsluha');
 }
 
+/** Ukážkové údaje (a všetko, čo sa na ne odvoláva) zostávajú iba v tomto zariadení. */
+export function jeUkazka(z: unknown): boolean {
+  if (!z || typeof z !== 'object') return false;
+  const r = z as Record<string, unknown>;
+  return ['id', 'pestovatelId', 'palenieId', 'zakazkaId', 'terminId', 'domacnostId', 'zaznamId'].some(
+    (k) => typeof r[k] === 'string' && (r[k] as string).startsWith('ukazka-'),
+  );
+}
+
 /** Uloží záznam lokálne, zaradí ho do fronty na synchronizáciu a voliteľne zapíše do histórie. */
 export async function uloz<T extends Zaznam>(tbl: SyncTabulka, zaznam: T, historia?: { akcia: string; popis: string }) {
   const rec = { ...zaznam, upd: teraz() } as T;
@@ -254,7 +265,8 @@ export async function uloz<T extends Zaznam>(tbl: SyncTabulka, zaznam: T, histor
   const tabulky = [db.table(tbl), db.outbox, db.historia];
   await db.transaction('rw', tabulky, async () => {
     await db.table(tbl).put(rec);
-    await db.outbox.add({ tbl, id: rec.id, data: rec });
+    const ukazka = jeUkazka(rec);
+    if (!ukazka) await db.outbox.add({ tbl, id: rec.id, data: rec });
     if (historia) {
       const h: Historia = {
         id: uuid(),
@@ -267,7 +279,7 @@ export async function uloz<T extends Zaznam>(tbl: SyncTabulka, zaznam: T, histor
         kto,
       };
       await db.historia.put(h);
-      await db.outbox.add({ tbl: 'historia', id: h.id, data: h });
+      if (!ukazka) await db.outbox.add({ tbl: 'historia', id: h.id, data: h });
     }
   });
   window.dispatchEvent(new Event('marlo-zmena'));
@@ -312,6 +324,8 @@ export interface NastaveniaApp {
   podpora: Podpora;
   ovocie: string[];
   terminy: { od: string; do: string; dlzkaMin: number };
+  rezervacia: { zapnuta: boolean; dniDopredu: number; zatvoreneDni: number[]; text: string };
+  sms: { pripomienka: string; hotovo: string };
 }
 
 export const PREDVOLENE: NastaveniaApp = {
@@ -335,6 +349,11 @@ export const PREDVOLENE: NastaveniaApp = {
   podpora: { telefon: '', hodiny: 'Pondelok až piatok 8:00 až 16:00' },
   ovocie: ['Slivky', 'Hrušky', 'Jablká', 'Marhule', 'Čerešne', 'Broskyne', 'Zmes'],
   terminy: { od: '07:00', do: '19:00', dlzkaMin: 150 },
+  rezervacia: { zapnuta: false, dniDopredu: 30, zatvoreneDni: [0], text: '' },
+  sms: {
+    pripomienka: 'Dobrý deň, pripomíname termín pálenia {den} o {cas} v pálenici {palenica}. Ak nemôžete prísť, zavolajte {telefon}.',
+    hotovo: 'Dobrý deň, váš destilát je hotový a môžete si ho vyzdvihnúť v pálenici {palenica}. {telefon}',
+  },
 };
 
 export async function nacitajNastavenia(): Promise<NastaveniaApp> {

@@ -1,11 +1,45 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Calculator, CalendarDots, CashRegister, ChartBar, ClipboardText, ClockCounterClockwise, CloudArrowUp, FileText, Fire, MagnifyingGlass, Package, Printer, Users } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { Calculator, CalendarDots, CashRegister, ChartBar, ClipboardText, ClockCounterClockwise, CloudArrowUp, FileText, Fire, Globe, MagnifyingGlass, Package, Printer, Users } from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+import { cislo, eur } from '../lib/calc';
+import { UkazkaPruh } from '../ui/Ukazka';
 import { db, dnes, getMeta, type Termin } from '../lib/db';
 import { OverenieTerminu } from '../ui/OverenieTerminu';
 import { datumSlovom, Topbar, useKlavesy } from '../ui/common';
 import { useSync } from '../ui/common';
+
+function Dlazdica({ to, ikona, nazov, popis }: { to: string; ikona: ReactNode; nazov: string; popis: string }) {
+  return (
+    <Link className="dlazdica" to={to}>
+      <span className="dlazdica-ikona">{ikona}</span>
+      <span className="dlazdica-text">
+        <b>{nazov}</b>
+        <span>{popis}</span>
+      </span>
+    </Link>
+  );
+}
+
+/** Dnešné čísla na prvý pohľad. */
+function DnesPrehlad() {
+  const d = useLiveQuery(async () => {
+    const pal = (await db.palenia.where('datum').equals(dnes()).toArray()).filter((p) => !p.del && p.stav !== 'stornovane');
+    const pl = (await db.platby.where('datum').equals(dnes()).toArray()).filter((x) => !x.del);
+    return {
+      pocet: pal.length,
+      la: pal.reduce((a, p) => a + p.la, 0),
+      trzba: pl.reduce((a, x) => a + x.suma, 0),
+    };
+  }, [], { pocet: 0, la: 0, trzba: 0 });
+  return (
+    <div className="dnes">
+      <div className="dnes-polozka"><span>Pálení dnes</span><b>{d.pocet}</b></div>
+      <div className="dnes-polozka"><span>Čistý alkohol</span><b>{cislo(d.la, 1)} l a.</b></div>
+      <div className="dnes-polozka"><span>V pokladni dnes</span><b>{eur(d.trzba)}</b></div>
+    </div>
+  );
+}
 
 export function Domov() {
   const nav = useNavigate();
@@ -25,7 +59,14 @@ export function Domov() {
     <>
       <Topbar domov={false} />
       <main className="obsah">
-        <h1>{pozdrav}. Čo idete robiť?</h1>
+        <UkazkaPruh />
+        <div className="uvod">
+          <div>
+            <p className="muted uvod-datum">{datumSlovom(dnes())}</p>
+            <h1>{pozdrav}. Čo idete robiť?</h1>
+          </div>
+          <DnesPrehlad />
+        </div>
         <div className="volby">
           <Link to="/palenie/1" className="volba hlavna" onClick={() => sessionStorage.removeItem('palenie')}>
             <Fire className="ikona" size={84} weight="duotone" />
@@ -63,7 +104,9 @@ export function Domov() {
 
         <div className="between">
           <h2>Dnes na rade</h2>
-          <span className="muted">{datumSlovom(dnes())}</span>
+          <Link to="/terminy" className="btn small">
+            <CalendarDots size={22} weight="duotone" /> Všetky termíny
+          </Link>
         </div>
         <div className="card flush">
           {terminy.length === 0 && (
@@ -75,9 +118,11 @@ export function Domov() {
             <div className="riadok" key={t.id}>
               <div className="cas">{t.cas}</div>
               <div className="grow">
-                <div className="meno">{t.meno}</div>
+                <div className="meno">
+                  {t.meno} {t.zdroj === 'web' && <span className="chip acc mini"><Globe size={18} weight="duotone" /> z webu</span>}
+                </div>
                 <div className="muted">
-                  {[t.ovocie && t.ovocie.toLowerCase() + ' kvas', t.kvasL && t.kvasL + ' litrov', 'Kotol ' + t.kotol].filter(Boolean).join(', ')}
+                  {[t.ovocie && t.ovocie.toLowerCase() + ' kvas', t.kvasL && t.kvasL + ' litrov', 'kotol ' + t.kotol, t.obec].filter(Boolean).join(', ')}
                 </div>
               </div>
               {t.stav === 'hotovo' ? (
@@ -109,41 +154,17 @@ export function Domov() {
           </Link>
         )}
 
-        <h2>Viac</h2>
-        <div className="grid4">
-          <Link className="btn big" to="/zakazky">
-            <Package size={30} weight="duotone" /> Zákazky
-          </Link>
-          <Link className="btn big" to="/pokladna">
-            <CashRegister size={30} weight="duotone" /> Pokladňa
-          </Link>
-          <Link className="btn big" to="/alcocalc">
-            <Calculator size={30} weight="duotone" /> AlcoCalc
-          </Link>
-          <Link className="btn big" to="/terminy">
-            <CalendarDots size={30} weight="duotone" /> Termíny
-          </Link>
-          <Link className="btn big" to="/pestovatelia">
-            <Users size={30} weight="duotone" /> Pestovatelia
-          </Link>
-          {majitel && (
-            <Link className="btn big" to="/colny-urad">
-              <FileText size={30} weight="duotone" /> Colný úrad
-            </Link>
-          )}
-          {majitel && (
-            <Link className="btn big" to="/prehlady">
-              <ChartBar size={30} weight="duotone" /> Prehľady
-            </Link>
-          )}
-          {majitel && (
-            <Link className="btn big" to="/historia">
-              <ClockCounterClockwise size={30} weight="duotone" /> História
-            </Link>
-          )}
-          <Link className="btn big" to="/zaloha">
-            <CloudArrowUp size={30} weight="duotone" /> Záloha
-          </Link>
+        <h2>Ďalšie možnosti</h2>
+        <div className="dlazdice">
+          <Dlazdica to="/zakazky" ikona={<Package size={32} weight="duotone" />} nazov="Zákazky" popis="Prijatý kvas na uskladnenie" />
+          <Dlazdica to="/pokladna" ikona={<CashRegister size={32} weight="duotone" />} nazov="Pokladňa" popis="Platby a nezaplatené doklady" />
+          <Dlazdica to="/terminy" ikona={<CalendarDots size={32} weight="duotone" />} nazov="Termíny" popis="Objednávky a online rezervácia" />
+          <Dlazdica to="/pestovatelia" ikona={<Users size={32} weight="duotone" />} nazov="Pestovatelia" popis="Zoznam a limity domácností" />
+          <Dlazdica to="/alcocalc" ikona={<Calculator size={32} weight="duotone" />} nazov="AlcoCalc" popis="Riedenie a prepočty liehu" />
+          {majitel && <Dlazdica to="/colny-urad" ikona={<FileText size={32} weight="duotone" />} nazov="Colný úrad" popis="Mesačné hlásenie" />}
+          {majitel && <Dlazdica to="/prehlady" ikona={<ChartBar size={32} weight="duotone" />} nazov="Prehľady" popis="Tržby, litre, kotly" />}
+          {majitel && <Dlazdica to="/historia" ikona={<ClockCounterClockwise size={32} weight="duotone" />} nazov="História" popis="Kto čo kedy zmenil" />}
+          <Dlazdica to="/zaloha" ikona={<CloudArrowUp size={32} weight="duotone" />} nazov="Záloha" popis="Záloha, obnova, Excel" />
         </div>
       </main>
       {overit && <OverenieTerminu termin={overit} onZavriet={() => setOverit(null)} />}
