@@ -261,31 +261,45 @@ export function rozober(text: string, k: KontextHlasu): VysledokHlasu {
   }
 
   // pestovateľ podľa priezviska (aj v inom páde: "Novákovi", "od Nováka")
-  const kandidati = k.pestovatelia
-    .map((p) => {
-      const pk = kmen(p.priezvisko);
-      if (pk.length < 3 || !slova.some((w) => w.startsWith(pk) && w.length <= bezDiakritiky(p.priezvisko).length + 4)) return null;
-      let skore = 2;
-      const mk = kmen(p.meno);
-      if (mk.length >= 3 && slova.some((w) => w.startsWith(mk))) skore += 2;
-      if (p.obec && slova.join(' ').includes(bezDiakritiky(p.obec))) skore += 1;
-      return { p, skore };
-    })
-    .filter((x): x is { p: KandidatPestovatel; skore: number } => x != null)
-    .sort((a, b) => b.skore - a.skore);
+  const povedane = povedaneMeno(text, k);
+  const novyPovel = /\bnov\w* pestovatel/.test(norm);
+  const kandidati = novyPovel
+    ? []
+    : k.pestovatelia
+        .map((p) => {
+          if (!slova.some((w) => zhodaMena(w, p.priezvisko))) return null;
+          const menoSedi = slova.some((w) => zhodaMena(w, p.meno));
+          // povedal iné krstné meno ("Lukáš Mikulec" nie je "Diana Mikulcová")
+          if (povedane?.meno && !menoSedi) return null;
+          let skore = 2;
+          if (menoSedi) skore += 2;
+          if (p.obec && slova.join(' ').includes(bezDiakritiky(p.obec))) skore += 1;
+          return { p, skore };
+        })
+        .filter((x): x is { p: KandidatPestovatel; skore: number } => x != null)
+        .sort((a, b) => b.skore - a.skore);
   if (kandidati.length) {
     const naj = kandidati[0].skore;
     const top = kandidati.filter((x) => x.skore === naj);
     v.pestovatelia = (top.length === 1 ? top : kandidati).slice(0, 6).map((x) => x.p);
-  } else {
-    const m = povedaneMeno(text, k);
-    if (m) v.menoNove = m;
+  } else if (povedane) {
+    v.menoNove = povedane;
   }
 
   return v;
 }
 
-const OSLOVENIA = /^(pan|pani|pestovatel|pestovatelka|pre|od|to|je|tu|sa|pali|bude|palit|palime)$/;
+const OSLOVENIA = /^(pan|pani|pestovatel|pestovatelka|pestovatela|pre|od|to|je|tu|sa|pali|bude|palit|palime|sprav|spravte|prav|pridaj|pridajte|zaloz|zalozte|novy|noveho|nova|novu|ale|nie|na)$/;
+
+/** Je povedané slovo toto meno (aj v inom páde)? "Nováka" = Novák, "Mikulca" = Mikulec, ale "Mikulec" nie je Mikulcová. */
+export function zhodaMena(slovo: string, meno: string): boolean {
+  const w = bezDiakritiky(slovo);
+  const m = bezDiakritiky(meno).replace(/[^a-z]/g, '');
+  if (m.length < 3) return false;
+  if (w === m) return true;
+  const zaklad = m.slice(0, Math.max(3, m.length - 2));
+  return w.startsWith(zaklad) && w.length <= m.length + 4 && w.length >= m.length - 2;
+}
 
 /** Meno z vety (slová s veľkým písmenom), keď sa nenašlo v zozname: "Ján Kollár páli slivky". */
 export function povedaneMeno(text: string, k: KontextHlasu): { meno: string; priezvisko: string } | undefined {
