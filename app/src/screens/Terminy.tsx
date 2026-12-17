@@ -1,5 +1,4 @@
-// Termíny (bod 3 a 4). Online rezervácia z webu a SMS brána sa zapnú na serveri v ďalšej verzii;
-// tu sú už termíny, štítky zdroja a stav SMS.
+// Termíny (bod 3 a 4): termíny po dňoch, online rezervácia z webu a SMS pestovateľom cez mobil.
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChatText, CheckCircle, Clock, Fire, Globe, Phone, Plus, Trash } from '@phosphor-icons/react';
@@ -8,6 +7,8 @@ import { citajCislo } from '../lib/calc';
 import { Dialog, DNI, Dovod, isoDatum, Topbar, useNastavenia } from '../ui/common';
 import { hladajPestovatelov } from './Pestovatelia';
 import { OverenieTerminu } from '../ui/OverenieTerminu';
+import { OnlineRezervacia, SmsKarta } from '../ui/Rezervacia';
+import { smsOdkaz, textHotovo, textPripomienky } from '../lib/sms';
 
 function SmsStav({ t }: { t: Termin }) {
   if (t.stav === 'hotovo') {
@@ -90,17 +91,29 @@ export function Terminy() {
                 <div className="grow">
                   <div className="meno">{t.meno}</div>
                   <div className="muted">
-                    {[t.ovocie && t.ovocie.toLowerCase() + ' kvas', t.kvasL && t.kvasL + ' litrov', 'Kotol ' + t.kotol, t.telefon].filter(Boolean).join(', ')}
+                    {[t.ovocie && t.ovocie.toLowerCase() + ' kvas', t.kvasL && t.kvasL + ' litrov', nazovKotla(nast, t.kotol), t.obec, t.telefon].filter(Boolean).join(', ')}
+                  </div>
+                  {t.poznamka && <div className="muted small">Poznámka: {t.poznamka}</div>}
+                  <div className="stitky">
+                    {t.zdroj === 'web' ? (
+                      <span className="chip acc"><Globe size={20} weight="duotone" /> Z webu</span>
+                    ) : (
+                      <span className="chip"><Phone size={20} weight="duotone" /> Telefonicky</span>
+                    )}
+                    <SmsStav t={t} />
                   </div>
                 </div>
-                <div className="stack" style={{ gap: 6, alignItems: 'flex-end' }}>
-                  {t.zdroj === 'web' ? (
-                    <span className="chip acc"><Globe size={22} weight="duotone" /> Z webu</span>
-                  ) : (
-                    <span className="chip"><Phone size={22} weight="duotone" /> Telefonicky</span>
-                  )}
-                  <SmsStav t={t} />
-                </div>
+                <div className="akcie">
+                {t.telefon && (t.stav === 'caka' || t.smsHotovo !== 'poslana') && (
+                  <a
+                    className="btn small"
+                    href={smsOdkaz(t.telefon, t.stav === 'hotovo' ? textHotovo(nast) : textPripomienky(nast, t))}
+                    onClick={() => uloz('terminy', t.stav === 'hotovo' ? { ...t, smsHotovo: 'poslana' } : { ...t, smsPripomienka: 'poslana' })}
+                    title={t.stav === 'hotovo' ? 'Poslať SMS, že destilát je hotový' : 'Poslať pripomienku termínu'}
+                  >
+                    <ChatText size={22} weight="duotone" /> SMS
+                  </a>
+                )}
                 {t.stav === 'caka' && (
                   <>
                     <button className="btn prim" onClick={() => setOverit(t)}>
@@ -111,24 +124,13 @@ export function Terminy() {
                     </button>
                   </>
                 )}
+                </div>
               </div>
             ))}
           </div>
           <div className="stack" style={{ width: 420 }}>
-            <div className="card stack">
-              <h3 style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <Globe size={36} weight="duotone" color="var(--acc)" /> Online rezervácia
-              </h3>
-              <p className="muted">Pestovatelia si budú sami vyberať voľný čas a kotol cez web. Termín sa hneď objaví tu so štítkom Z webu.</p>
-              <span className="chip warn">Zapne sa po nasadení na server</span>
-            </div>
-            <div className="card stack">
-              <h3 style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <ChatText size={36} weight="duotone" color="var(--acc)" /> SMS pripomienky
-              </h3>
-              <p className="muted">Deň pred termínom a keď je destilát hotový. Posielať ich bude server cez SMS bránu.</p>
-              <span className="chip warn">Treba vybrať SMS bránu</span>
-            </div>
+            <OnlineRezervacia />
+            <SmsKarta />
           </div>
         </div>
       </main>

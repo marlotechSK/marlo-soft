@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, getMeta, idZariadenia, PREDVOLENE, setMeta, ulozKotly, ulozNastavenie, zoznamKotlov, type Kotol, type NastaveniaApp } from '../lib/db';
 import { cislo, citajCislo, type Sadzby } from '../lib/calc';
 import { apiPouzivatelia, odhlas, serverUrl, synchronizuj } from '../lib/sync';
+import { UkazkaKarta } from '../ui/Ukazka';
 import { datumKratko, Dialog, Dovod, Topbar, useNastavenia, useSync } from '../ui/common';
 
 export type Tema = 'svetly' | 'tmavy' | 'zariadenie';
@@ -462,6 +463,7 @@ export function Nastavenia() {
             </button>
           </div>
         </div>
+        {majitel && <UkazkaKarta />}
         {s?.rezim === 'server' && majitel && <Pouzivatelia />}
         <Kotly nast={nast} moze={majitel} />
         <Ceny nast={nast} moze={majitel} />

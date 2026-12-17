@@ -5,11 +5,11 @@ import {
   ArrowsClockwise,
   CheckCircle,
   CloudSlash,
+  Fire,
   Gear,
   House,
   Lightbulb,
   Phone,
-  PlayCircle,
   Question,
   Warning,
   X,
@@ -93,9 +93,6 @@ export function PomocProvider({ children }: { children: ReactNode }) {
                 </div>
               </div>
             ))}
-            <button className="btn" disabled title="Videá pribudnú v ďalšej verzii">
-              <PlayCircle size={28} weight="duotone" /> Krátke video (pripravujeme)
-            </button>
             {p.tip && (
               <div style={{ display: 'flex', gap: 10 }} className="muted">
                 <Lightbulb size={26} weight="duotone" color="var(--acc)" style={{ flex: 'none' }} /> {p.tip}
@@ -132,8 +129,13 @@ export function Topbar({ title, domov = true, children }: { title?: ReactNode; d
           </Link>
         ) : (
           <div className="brand">
-            <b>Marlo-Soft</b>
-            <span>{nast.firma.prevadzka}</span>
+            <span className="logo" aria-hidden="true">
+              <Fire weight="duotone" />
+            </span>
+            <span style={{ minWidth: 0 }}>
+              <b>Marlo-Soft</b>
+              <span>{nast.firma.prevadzka}</span>
+            </span>
           </div>
         )}
         {title && <div className="title">{title}</div>}

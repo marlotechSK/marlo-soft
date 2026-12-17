@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Bank, CheckCircle, CreditCard, FileXls, Fire, House, MagnifyingGlass, Money, Printer } from '@phosphor-icons/react';
+import { Bank, CheckCircle, Clock, CreditCard, FileXls, Fire, House, MagnifyingGlass, Money, Printer } from '@phosphor-icons/react';
 import { db, dnes, uloz, type Palenie, type SposobPlatby } from '../lib/db';
 import { cislo, citajCislo, eur } from '../lib/calc';
 import { odoberPalenieZoZakazky, SPOSOBY, uhradaPalenia, uhradaZakazky, zapisPlatbu } from '../lib/zakazky';
 import { exportDoExcelu } from '../lib/backup';
 import { datumKratko, datumSlovom, Dialog, Topbar, useNastavenia } from '../ui/common';
+import { Kroky } from './Palenie';
 
 export function DokladNaTlac({ p }: { p: Palenie }) {
   const nast = useNastavenia();
@@ -160,9 +161,10 @@ export function DokladNaTlac({ p }: { p: Palenie }) {
   );
 }
 
-/** Úhrada pálenia: stav a rýchle tlačidlá na prijatie platby. */
-function Uhrada({ p }: { p: Palenie }) {
-  const u = useLiveQuery(async () => {
+/** Koľko je zaplatené a koľko zostáva za pálenie. */
+function useUhrada(p: Palenie | undefined) {
+  return useLiveQuery(async () => {
+    if (!p) return undefined;
     const vlastna = await uhradaPalenia(p);
     // Pálenie zo zákazky môže byť zaplatené aj naraz za celú zákazku.
     if (p.zakazkaId && vlastna.zostava > 0) {
@@ -170,7 +172,126 @@ function Uhrada({ p }: { p: Palenie }) {
       if (z && (await uhradaZakazky(z)).zostava <= 0) return { ...vlastna, zostava: 0, zaplatene: vlastna.naUhradu };
     }
     return vlastna;
-  }, [p.id, p.upd]);
+  }, [p?.id, p?.upd]);
+}
+
+/** Krok 4 nového pálenia: zaplatiť. Tlač dokladu príde až potom. */
+function KrokZaplatit({ p, hotovo }: { p: Palenie; hotovo: () => void }) {
+  const nav = useNavigate();
+  const u = useUhrada(p);
+  const [dal, setDal] = useState('');
+  const [cast, setCast] = useState<string | null>(null);
+  const [zostaloPoCasti, setZostaloPoCasti] = useState(false);
+  if (!u) return null;
+  const prijmi = async (sposob: SposobPlatby, suma = u.zostava) => {
+    await zapisPlatbu({ suma, sposob, popis: `Doklad ${p.cislo}, ${p.menoPestovatela}`, palenieId: p.id, zakazkaId: p.zakazkaId });
+    if (suma >= u.zostava - 0.004) hotovo();
+    else setZostaloPoCasti(true);
+  };
+  const dalCislo = citajCislo(dal);
+  const vydat = Number.isFinite(dalCislo) && dalCislo > 0 ? dalCislo - u.zostava : null;
+  return (
+    <div className="app">
+      <Topbar title={'Zaplatiť, doklad ' + p.cislo} />
+      <main className="obsah">
+        <Kroky krok={4} />
+        <div className="oznam ok">
+          <CheckCircle size={34} weight="duotone" /> Pálenie je uložené. Teraz prijmite platbu, doklad sa vytlačí potom.
+        </div>
+        <div className="row">
+          <div className="card grow stack">
+            <div className="between">
+              <h2>{u.zaplatene > 0 ? 'Zostáva zaplatiť' : 'Na úhradu'}</h2>
+              <span style={{ fontSize: '3rem', fontWeight: 700 }}>{eur(u.zostava)}</span>
+            </div>
+            {u.zaplatene > 0 && <div className="muted">Už zaplatené {eur(u.zaplatene)} z {eur(u.naUhradu)}.</div>}
+            {zostaloPoCasti && <div className="oznam warn">Časť sumy je prijatá. Zvyšok môže zaplatiť teraz alebo neskôr.</div>}
+            <div className="row" style={{ flexWrap: 'wrap' }}>
+              <button className="btn acc big grow" onClick={() => prijmi('hotovost')}>
+                <Money size={34} weight="duotone" /> Hotovosť
+              </button>
+              <button className="btn prim big grow" onClick={() => prijmi('karta')}>
+                <CreditCard size={34} weight="duotone" /> Karta
+              </button>
+              <button className="btn big grow" onClick={() => prijmi('prevod')}>
+                <Bank size={34} weight="duotone" /> Prevod
+              </button>
+            </div>
+            <div className="row" style={{ flexWrap: 'wrap' }}>
+              <button className="btn big grow" onClick={() => setCast(String(u.zostava).replace('.', ','))}>
+                Zaplatí len časť
+              </button>
+              <button className="btn big grow" onClick={hotovo}>
+                <Clock size={30} weight="duotone" /> Zaplatí neskôr
+              </button>
+            </div>
+            <p className="muted small">Ak zaplatí neskôr, doklad ostane v Pokladni medzi nezaplatenými.</p>
+          </div>
+          <div className="card stack" style={{ width: 400 }}>
+            <h2>Výdavok pri hotovosti</h2>
+            <label className="pole">
+              Zákazník dal
+              <div className="vstup">
+                <input inputMode="decimal" value={dal} onChange={(e) => setDal(e.target.value)} placeholder="0" />
+                <span className="jednotka">€</span>
+              </div>
+            </label>
+            {vydat != null && (
+              <div className={'oznam ' + (vydat >= -0.004 ? 'ok' : 'warn')}>
+                {vydat >= -0.004 ? (
+                  <span>
+                    Vydať <b style={{ fontSize: '1.6rem' }}>{eur(Math.max(0, vydat))}</b>
+                  </span>
+                ) : (
+                  <span>Chýba ešte {eur(-vydat)}.</span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+      <footer className="spodok">
+        <button className="btn big" onClick={() => nav('/')}>
+          <House size={28} weight="duotone" /> Domov
+        </button>
+      </footer>
+      {cast != null && (
+        <Dialog nadpis="Zaplatená časť sumy" varovanie={false}>
+          <label className="pole">
+            Suma
+            <div className="vstup">
+              <input autoFocus inputMode="decimal" value={cast} onChange={(e) => setCast(e.target.value)} />
+              <span className="jednotka">€</span>
+            </div>
+          </label>
+          <div className="row">
+            {(['hotovost', 'karta', 'prevod'] as SposobPlatby[]).map((sp) => (
+              <button
+                key={sp}
+                className="btn prim big grow"
+                disabled={!(citajCislo(cast) > 0)}
+                onClick={async () => {
+                  const suma = citajCislo(cast);
+                  setCast(null);
+                  await prijmi(sp, suma);
+                }}
+              >
+                {SPOSOBY[sp]}
+              </button>
+            ))}
+          </div>
+          <button className="btn wide" onClick={() => setCast(null)}>
+            Zrušiť
+          </button>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+/** Úhrada pálenia: stav a rýchle tlačidlá na prijatie platby. */
+function Uhrada({ p }: { p: Palenie }) {
+  const u = useUhrada(p);
   const [vlastna, setVlastna] = useState<string | null>(null);
   if (!u) return null;
   const prijmi = (sposob: SposobPlatby, suma = u.zostava) =>
@@ -246,15 +367,18 @@ export function Doklad() {
   const [storno, setStorno] = useState(false);
   const [dovod, setDovod] = useState('');
   const novy = params.get('novy') === '1';
+  const platba = params.get('platba') === '1';
+  const tlac = params.get('tlac') === '1';
   useEffect(() => {
-    if (p && params.get('tlac') === '1') {
-      const t = setTimeout(() => window.print(), 400);
+    if (p && tlac) {
+      // bez zrušenia v cleanup: nav nižšie zmení tlac na false a efekt sa spustí znova
+      setTimeout(() => window.print(), 400);
       nav('/doklad/' + p.id + (novy ? '?novy=1' : ''), { replace: true });
-      return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p?.id]);
+  }, [p?.id, tlac]);
   if (!p) return <Topbar title="Doklad" />;
+  if (platba && p.stav !== 'stornovane') return <KrokZaplatit p={p} hotovo={() => nav('/doklad/' + p.id + '?novy=1&tlac=1', { replace: true })} />;
   return (
     <div className="app">
       <Topbar title={'Doklad ' + p.cislo} />

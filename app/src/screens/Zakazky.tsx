@@ -2,12 +2,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Package as Barrel, CheckCircle, Fire, HandCoins, IdentificationCard, MagnifyingGlass, Plus, Printer, Tag, Trash, UserPlus, X } from '@phosphor-icons/react';
+import { Package as Barrel, ChatText, CheckCircle, Fire, HandCoins, IdentificationCard, MagnifyingGlass, Plus, Printer, Tag, Trash, UserPlus, X } from '@phosphor-icons/react';
 import { db, dnes, nazovKotla, prihlaseny, teraz, uloz, uuid, type KvasZakazky, type Palenie, type Pestovatel, type SposobPlatby, type StavZakazky, type Zakazka } from '../lib/db';
 import { cislo, citajCislo, eur } from '../lib/calc';
 import { dalsieCisloZakazky, rozpalena, SPOSOBY, textStavu, uhradaZakazky, zapisPlatbu } from '../lib/zakazky';
 import { datumKratko, Dialog, Dovod, Topbar, useNastavenia } from '../ui/common';
 import { SkenOP } from '../ui/SkenOP';
+import { smsOdkaz, textHotovo } from '../lib/sms';
 import type { UdajeOP } from '../lib/mrz';
 import { doplnUdajeZOP, FormularPestovatela, OznamZOP, hladajPestovatelov, najdiPodlaOP, normAdresa, type VysledokOP } from './Pestovatelia';
 
@@ -450,6 +451,11 @@ export function DetailZakazky() {
               </button>
             )}
           </div>
+          {z.stav === 'hotova' && pest?.telefon && (
+            <a className="btn big" href={smsOdkaz(pest.telefon, textHotovo(nast))}>
+              <ChatText size={30} weight="duotone" /> SMS: destilát je hotový
+            </a>
+          )}
           {z.stav === 'hotova' && (
             <button className="btn acc big" onClick={() => setOdovzdat(true)}>
               <CheckCircle size={30} weight="duotone" /> Odovzdať destilát

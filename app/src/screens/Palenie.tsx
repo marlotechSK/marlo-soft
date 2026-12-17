@@ -1,8 +1,8 @@
-// Nové pálenie v troch krokoch: Kto páli, Meranie, Doklad.
+// Nové pálenie v štyroch krokoch: Kto páli, Meranie, Doklad, Zaplatiť (posledný krok je na obrazovke dokladu).
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, CheckCircle, IdentificationCard, MagnifyingGlass, Microphone, Printer, UserPlus, Warning } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, CheckCircle, IdentificationCard, MagnifyingGlass, Microphone, UserPlus, Warning } from '@phosphor-icons/react';
 import {
   casTeraz,
   dalsieCisloDokladu,
@@ -122,8 +122,8 @@ function HlasPalenie({ krok, r, set, velke }: { krok: number; r: Rozpracovane; s
 }
 
 /** Prečo sa nedá pokračovať: zobrazí sa vedľa vypnutého tlačidla. */
-function Kroky({ krok }: { krok: number }) {
-  const nazvy = ['Kto páli', 'Meranie', 'Doklad'];
+export function Kroky({ krok }: { krok: number }) {
+  const nazvy = ['Kto páli', 'Meranie', 'Doklad', 'Zaplatiť'];
   return (
     <div className="kroky">
       {nazvy.map((n, i) => (
@@ -258,7 +258,7 @@ export function Palenie() {
     await setMeta('posledny-doklad', p.id);
     vymaz();
     sessionStorage.removeItem('palenie');
-    nav('/doklad/' + p.id + '?tlac=1&novy=1', { replace: true });
+    nav('/doklad/' + p.id + '?platba=1&novy=1', { replace: true });
   };
 
   const rz = v.rozpis;
@@ -373,7 +373,7 @@ export function Palenie() {
         </button>
         <Dovod text={!v.sadzby ? 'Chýbajú sadzby spotrebnej dane platné k dnešnému dňu (Nastavenia, Ceny a sadzby).' : !rz ? 'Chýbajú údaje z merania, vráťte sa o krok späť.' : ''} />
         <button className="btn acc big" onClick={ulozit} disabled={!rz}>
-          <Printer size={30} weight="duotone" /> Uložiť a vytlačiť doklad
+          <ArrowRight size={30} weight="bold" /> Uložiť a zaplatiť
         </button>
       </footer>
     </div>

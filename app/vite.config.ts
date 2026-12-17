@@ -28,8 +28,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        globIgnores: ['api/**', 'tesseract/**', 'adresy/**'],
-        navigateFallbackDenylist: [/\/api\//],
+        globIgnores: ['api/**', 'tesseract/**', 'adresy/**', 'rezervacia/**'],
+        navigateFallbackDenylist: [/\/api\//, /\/rezervacia\//],
         // Čítačka OP je veľká (asi 15 MB): stiahne sa pri prvom skenovaní a potom ostane v zariadení.
         runtimeCaching: [
           {

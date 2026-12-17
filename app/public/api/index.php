@@ -18,7 +18,7 @@ try {
             $meno = trim((string)($v['pouzivatel'] ?? ''));
             $heslo = (string)($v['heslo'] ?? '');
             $zar = substr(preg_replace('/[^A-Za-z0-9\-]/', '', (string)($v['zariadenie'] ?? 'nezname')), 0, 40);
-            $st = pdo()->prepare('SELECT p.*, f.nazov AS firma FROM pouzivatelia p JOIN palenice f ON f.id = p.palenica_id WHERE p.meno = ?');
+            $st = pdo()->prepare('SELECT p.*, f.nazov AS firma, f.id AS fid FROM pouzivatelia p JOIN palenice f ON f.id = p.palenica_id WHERE p.meno = ?');
             $st->execute([$meno]);
             $u = $st->fetch();
             if (!$u || !$u['aktivny'] || !password_verify($heslo, $u['heslo'])) {
@@ -29,7 +29,7 @@ try {
             $dni = (int)cfg()['token_days'];
             pdo()->prepare('INSERT INTO tokeny (token, pouzivatel_id, zariadenie, vytvorene, plati_do, naposledy) VALUES (?,?,?,?,?,?)')
                 ->execute([hash('sha256', $token), $u['id'], $zar, teraz(), gmdate('Y-m-d\TH:i:s\Z', time() + $dni * 86400), teraz()]);
-            odpoved(['token' => $token, 'meno' => $u['meno'], 'rola' => $u['rola'], 'firma' => $u['firma']]);
+            odpoved(['token' => $token, 'meno' => $u['meno'], 'rola' => $u['rola'], 'firma' => $u['firma'], 'kod' => kodPalenice((int)$u['fid'])]);
 
         case 'odhlasit':
             $u = overToken();
@@ -87,7 +87,7 @@ try {
                 $novyKurzor = max($novyKurzor, (int)$r['seq']);
             }
             odpoved(['kurzor' => $novyKurzor, 'zmeny' => $out, 'odmietnute' => $odmietnute, 'dalsie' => count($out) === 2000,
-                'rola' => $u['rola'], 'cas' => teraz()]);
+                'rola' => $u['rola'], 'kod' => kodPalenice((int)$u['palenica_id']), 'cas' => teraz()]);
 
         case 'pouzivatelia':
             $u = overToken();
